@@ -5,7 +5,7 @@ from core import get_data, ensure_structure, compute_points
 from categories import (
     category_defeat_stats, render_category_defeat_html, category_labels,
 )
-from utils import active_items, calc_continuous_days, registered_item_count, img_to_html
+from utils import active_items, all_months, all_years, calc_continuous_days, registered_item_count, img_to_html
 
 style.apply()
 data = ensure_structure(get_data())
@@ -29,12 +29,10 @@ st.divider()
 # ===== カテゴリ別敗北マップ =====
 st.markdown("<h3>🏷 カテゴリ別 敗北マップ</h3>", unsafe_allow_html=True)
 st.caption("どの属性にボコボコ敗北射精してるか、直視しなさい。……ちんぽ、もう正直でしょ❤️")
-cat_month_opts = ["全期間"] + sorted(
-    {m for v in items.values() for m in (v.get("counts") or {}).keys()},
-    reverse=True,
-)
-cat_month_sel = st.selectbox("期間", cat_month_opts, key="dash_cat_month")
-cat_month = None if cat_month_sel == "全期間" else cat_month_sel
+cat_period_opts = {"合計": None}
+cat_period_opts.update({f"{y}年": y for y in all_years(data)})
+cat_period_opts.update({m: m for m in all_months(data)})
+cat_month = cat_period_opts[st.selectbox("期間", list(cat_period_opts), key="dash_cat_month")]
 st.markdown(
     render_category_defeat_html(
         category_defeat_stats(data, month=cat_month),
@@ -93,20 +91,32 @@ st.divider()
 st.markdown("<h3>📅 月別 敗北回数</h3>", unsafe_allow_html=True)
 
 month_map = {}
+year_map = {}
 for v in items.values():
     for m, c in v.get("counts", {}).items():
         month_map[m] = month_map.get(m, 0) + c
+        year_map[m[:4]] = year_map.get(m[:4], 0) + c
 
-for m, c in sorted(month_map.items(), reverse=True):
-    bar_len = min(c * 4, 200)
-    st.markdown(
-        f"<div style='display:flex;align-items:center;gap:1em;margin:0.3em 0;'>"
-        f"<span style='color:#ff80ab;min-width:7em;font-weight:600;'>{m}</span>"
-        f"<div style='height:18px;width:{bar_len}px;background:linear-gradient(90deg,#c2185b,#ff4081);border-radius:9px;'></div>"
-        f"<span style='color:#ffe0f0;font-weight:700;'>{c} 回</span>"
-        f"</div>",
-        unsafe_allow_html=True,
-    )
+
+def render_count_bars(count_map, px_per_count):
+    for m, c in sorted(count_map.items(), reverse=True):
+        bar_len = min(c * px_per_count, 200)
+        st.markdown(
+            f"<div style='display:flex;align-items:center;gap:1em;margin:0.3em 0;'>"
+            f"<span style='color:#ff80ab;min-width:7em;font-weight:600;'>{m}</span>"
+            f"<div style='height:18px;width:{bar_len}px;background:linear-gradient(90deg,#c2185b,#ff4081);border-radius:9px;'></div>"
+            f"<span style='color:#ffe0f0;font-weight:700;'>{c} 回</span>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+
+
+render_count_bars(month_map, 4)
+
+st.divider()
+
+st.markdown("<h3>🗓 年別 敗北回数</h3>", unsafe_allow_html=True)
+render_count_bars({f"{y}年": c for y, c in year_map.items()}, 1)
 
 st.divider()
 

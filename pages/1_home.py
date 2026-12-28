@@ -14,7 +14,7 @@ from categories import (
     render_category_defeat_html,
 )
 from storage import save_data
-from utils import aggregate, all_months, make_key, img_to_html
+from utils import aggregate, all_months, all_years, make_key, img_to_html
 from self_voice import self_resist_line, render_self_voice_html
 from mirror_dialogue import (
     dialogue_options,
@@ -1929,13 +1929,28 @@ months = all_months(data)
 current_month = now_jst.strftime("%Y-%m")
 if current_month not in months:
     months = [current_month] + months
-month_options = ["全月"] + months
-selected_month = st.sidebar.selectbox("📅 月フィルター", month_options, index=1)
-month_filter = None if selected_month == "全月" else selected_month
+years = all_years(data)
+current_year = current_month[:4]
+if current_year not in years:
+    years = [current_year] + years
+
+# month_filter は "YYYY-MM"（月ごと）/ "YYYY"（年ごと）/ None（合計）
+period_unit = st.sidebar.radio("📅 集計", ["月ごと", "年ごと", "合計"], horizontal=True)
+if period_unit == "月ごと":
+    month_filter = st.sidebar.selectbox("月", months, index=months.index(current_month))
+    selected_month = month_filter
+elif period_unit == "年ごと":
+    month_filter = st.sidebar.selectbox(
+        "年", years, index=years.index(current_year), format_func=lambda y: f"{y}年"
+    )
+    selected_month = f"{month_filter}年"
+else:
+    month_filter = None
+    selected_month = "合計"
 
 sort_key = st.sidebar.selectbox(
     "🔀 並び替え",
-    ["累計多い順", "今月多い順", "最近負けた順", "禁欲が長い順"],
+    ["累計多い順", "選択期間で多い順", "最近負けた順", "禁欲が長い順"],
 )
 
 _raw_date = st.sidebar.date_input(
@@ -3226,7 +3241,7 @@ if not can_count:
     st.markdown(
         "<div style='text-align:center;background:rgba(194,24,91,0.1);border:1px solid #c2185b;"
         "border-radius:10px;padding:0.6em;margin-bottom:0.8em;color:#ff80ab;'>"
-        "📅 月を選択するとカウントできます"
+        "📅 「月ごと」か「年ごと」を選ぶとカウントできます"
         "</div>",
         unsafe_allow_html=True,
     )
@@ -3246,7 +3261,7 @@ def _item_total(name):
 item_list = list(items.items())
 if sort_key == "累計多い順":
     item_list.sort(key=lambda x: -_item_total(x[0]))
-elif sort_key == "今月多い順":
+elif sort_key == "選択期間で多い順":
     item_list.sort(key=lambda x: -x[1])
 elif sort_key == "最近負けた順":
     item_list.sort(key=lambda x: days_since_last(data["history"], x[0]) if days_since_last(data["history"], x[0]) is not None else 9999)
@@ -3405,8 +3420,12 @@ for i, (name, val) in enumerate(items.items()):
 st.divider()
 
 # ===== 月間カレンダー =====
-if month_filter:
+if period_unit == "月ごと":
     cal_year, cal_month = int(month_filter[:4]), int(month_filter[5:7])
+elif period_unit == "年ごと" and month_filter != current_year:
+    # 過去の年は、その年で最後に記録のある月を表示
+    cal_year = int(month_filter)
+    cal_month = int(next(m for m in months if m[:4] == month_filter)[5:7])
 else:
     cal_year, cal_month = now_jst.year, now_jst.month
 st.markdown(render_calendar(data["history"], cal_year, cal_month, data["items"]), unsafe_allow_html=True)
