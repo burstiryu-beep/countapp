@@ -3,10 +3,11 @@ from datetime import date, datetime
 import streamlit as st
 import style
 from core import get_data, ensure_structure
-from storage import save_data
+from save_notice import save_with_notice, show_save_notice
 from utils import change_history_date, undo_count_from_history
 
 style.apply()
+show_save_notice()
 data = ensure_structure(get_data())
 
 st.markdown("<h2 style='text-align:center'>📜 射精履歴</h2>", unsafe_allow_html=True)
@@ -50,8 +51,7 @@ if data["history"]:
             if new_date == current_date:
                 st.info("同じ日付です")
             elif change_history_date(data, sel, new_date):
-                save_data(data)
-                st.success("日付を変更しました")
+                save_with_notice(data, "日付を変更しました")
                 st.rerun()
             else:
                 st.error("変更に失敗しました")
@@ -59,8 +59,7 @@ if data["history"]:
         if st.button("🗑 この記録を削除", key="delete_btn"):
             undo_count_from_history(data, entry)
             data["history"].pop(sel)
-            save_data(data)
-            st.success("削除しました")
+            save_with_notice(data, "削除しました")
             st.rerun()
 else:
     st.markdown("<p style='color:#804060;'>履歴がありません</p>", unsafe_allow_html=True)
