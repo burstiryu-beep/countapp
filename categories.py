@@ -5,7 +5,7 @@ import hashlib
 import random
 import re
 
-from utils import active_items
+from utils import active_items, count_in_period
 
 
 DEFAULT_CATEGORIES = [
@@ -120,10 +120,7 @@ def category_defeat_stats(data, month=None):
 
     for v in active_items(data).values():
         counts = v.get("counts") or {}
-        if month and month != "all":
-            total = int(counts.get(month, 0) or 0)
-        else:
-            total = int(sum(counts.values()))
+        total = int(count_in_period(counts, month) or 0)
         if total <= 0:
             continue
         total_item_defeats += total

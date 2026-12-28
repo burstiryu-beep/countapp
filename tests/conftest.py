@@ -44,6 +44,7 @@ _current = FakeCloud()
 _fake = types.ModuleType("firebase_manager")
 _fake.load_cloud_data = lambda: _current.load()
 _fake.save_cloud_data = lambda data: _current.save(data)
+_fake.init_firebase = lambda: None
 _fake.fetch_image = lambda img: ""
 sys.modules["firebase_manager"] = _fake
 

@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta, timezone
 JST = timezone(timedelta(hours=9))
 
 from storage import load_data, save_data
-from utils import active_items, make_key, tier
+from utils import active_items, count_in_period, make_key, tier
 from categories import (
     DEFAULT_CATEGORIES,
     seed_categories,
@@ -79,10 +79,7 @@ def aggregate(data, tab_id, month=None):
             continue
         name = v["name"]
         counts = v.get("counts", {})
-        if month and month != "all":
-            total = counts.get(month, 0)
-        else:
-            total = sum(counts.values())
+        total = count_in_period(counts, month)
         result[name] = result.get(name, 0) + total
 
     return result
