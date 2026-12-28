@@ -13,7 +13,7 @@ from categories import (
     category_defeat_stats,
     render_category_defeat_html,
 )
-from storage import save_data
+from save_notice import save_with_notice, show_save_notice
 from utils import aggregate, all_months, make_key, img_to_html
 from self_voice import self_resist_line, render_self_voice_html
 from mirror_dialogue import (
@@ -24,6 +24,7 @@ from mirror_dialogue import (
 )
 
 style.apply()
+show_save_notice()
 data = ensure_structure(get_data())
 
 now_jst = datetime.now(JST)
@@ -2141,7 +2142,7 @@ def _mirror_record_defeat(name):
         tab = "all"
     time_str = datetime.combine(count_date, now_jst.time()).strftime("%Y-%m-%d %H:%M:%S")
     data["history"].append({"name": name, "tab": tab, "time": time_str})
-    save_data(data)
+    save_with_notice(data)
     new_total = sum(sum(v.get("counts", {}).values()) for v in data["items"].values())
     special = next((f"{ic} {tx}" for mc, (ic, tx) in MILESTONES.items() if new_total == mc), None)
     st.session_state.master_word = special if special else master_word(name)
@@ -2437,9 +2438,8 @@ if _mirror_with_img or _mirror_pool:
             if mirror_item_key:
                 data["items"][mirror_item_key]["weak_tags"] = list(picked_tags)
                 data["items"][mirror_item_key]["mirror_note"] = note_input.strip()
-                save_data(data)
+                save_with_notice(data, "保存したわ。次のセリフから混ざるわよ")
                 st.session_state.pop("mirror_open_base", None)
-                st.success("保存したわ。次のセリフから混ざるわよ")
                 st.rerun()
         if mirror_tags:
             st.caption("弱点タグ: " + " / ".join(mirror_tags))
@@ -3390,7 +3390,7 @@ for i, (name, val) in enumerate(items.items()):
 
                 time_str = datetime.combine(count_date, now_jst.time()).strftime("%Y-%m-%d %H:%M:%S")
                 data["history"].append({"name": name, "tab": tab, "time": time_str})
-                save_data(data)
+                save_with_notice(data)
 
                 new_total = sum(sum(v.get("counts", {}).values()) for v in data["items"].values())
                 special = next(
