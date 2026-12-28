@@ -27,6 +27,21 @@ def all_months(data):
     return sorted(months, reverse=True)
 
 
+def all_years(data):
+    """記録のある年（"YYYY"）を新しい順に返す。"""
+    return sorted({m[:4] for m in all_months(data)}, reverse=True)
+
+
+def count_in_period(counts, period=None):
+    """期間内の回数。period は "YYYY-MM"（月）/ "YYYY"（年）/ None・"all"（合計）。"""
+    counts = counts or {}
+    if not period or period == "all":
+        return sum(counts.values())
+    if len(period) == 4:
+        return sum(c for m, c in counts.items() if m[:4] == period)
+    return counts.get(period, 0)
+
+
 def aggregate(data, tab_id, month=None):
     result = {}
     for v in active_items(data).values():
@@ -34,10 +49,7 @@ def aggregate(data, tab_id, month=None):
             continue
         name = v["name"]
         counts = v.get("counts", {})
-        if month and month != "all":
-            total = counts.get(month, 0)
-        else:
-            total = sum(counts.values())
+        total = count_in_period(counts, month)
         result[name] = total
     return result
 

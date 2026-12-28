@@ -2,7 +2,7 @@ import streamlit as st
 import style
 from core import get_data, ensure_structure
 from categories import category_labels
-from utils import active_items, all_months, img_to_html, tier
+from utils import active_items, all_months, all_years, count_in_period, img_to_html, tier
 
 style.apply()
 data = ensure_structure(get_data())
@@ -15,19 +15,20 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# 月フィルター
-months = all_months(data)
-month_options = ["全月"] + months
-selected_month = st.selectbox("📅 月フィルター", month_options, key="rank_month")
-month_filter = None if selected_month == "全月" else selected_month
+# 期間フィルター: month_filter は "YYYY-MM"（月）/ "YYYY"（年）/ None（合計）
+period_options = {"合計": None}
+period_options.update({f"{y}年": y for y in all_years(data)})
+period_options.update({m: m for m in all_months(data)})
+selected_month = st.selectbox("📅 期間", list(period_options), key="rank_month")
+month_filter = period_options[selected_month]
 
-# 月別 or 累計で集計
+# 月別・年別 or 累計で集計
 def rank_by_month(data, month=None):
     points = {}
     for v in active_items(data).values():
         name = v["name"]
         counts = v.get("counts", {})
-        total = counts.get(month, 0) if month else sum(counts.values())
+        total = count_in_period(counts, month)
         points[name] = points.get(name, 0) + total
 
     sorted_items = sorted(points.items(), key=lambda x: -x[1])
@@ -50,7 +51,7 @@ tier_info = {
 }
 
 if not ranked:
-    no_data_msg = "選択した月の記録がまだありません" if month_filter else "記録がまだありません"
+    no_data_msg = "選択した期間の記録がまだありません" if month_filter else "記録がまだありません"
     st.markdown(
         f"<p style='text-align:center;color:#804060;'>{no_data_msg}</p>",
         unsafe_allow_html=True,
