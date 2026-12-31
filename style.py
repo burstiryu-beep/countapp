@@ -75,6 +75,16 @@ h1 { font-size: 2.2em !important; }
     color: #ffe0f0 !important;
 }
 
+/* ===== タブ ===== */
+[data-testid="stTabs"] [role="tab"] p {
+    color: #ffb6d9 !important;
+    font-size: 1.05em;
+    font-weight: 700;
+}
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] p {
+    color: #ff4081 !important;
+}
+
 /* ===== divider ===== */
 hr {
     border-color: #c2185b !important;
