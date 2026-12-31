@@ -218,6 +218,15 @@ def resolve_img_path(img_path):
     return None
 
 
+def latest_history_index(data, name, period=None):
+    """name の一番新しい記録の位置。period は "YYYY-MM" / "YYYY" / None（全期間）。"""
+    hits = [
+        i for i, h in enumerate(data["history"])
+        if h["name"] == name and h["time"].startswith(period or "")
+    ]
+    return max(hits, key=lambda i: data["history"][i]["time"], default=None)
+
+
 def undo_count_from_history(data, entry):
     key = make_key(entry["name"], entry["tab"])
     if key not in data["items"]:

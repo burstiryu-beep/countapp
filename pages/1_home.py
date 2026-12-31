@@ -1,4 +1,5 @@
 from datetime import date, datetime, timedelta, timezone
+import html
 import random
 import hashlib
 import calendar as cal_mod
@@ -14,7 +15,10 @@ from categories import (
     render_category_defeat_html,
 )
 from save_notice import save_with_notice, show_save_notice
-from utils import aggregate, all_months, all_years, make_key, img_to_html
+from utils import (
+    aggregate, all_months, all_years, latest_history_index, make_key, img_to_html,
+    undo_count_from_history,
+)
 from self_voice import self_resist_line, render_self_voice_html
 from mirror_dialogue import (
     dialogue_options,
@@ -25,6 +29,8 @@ from mirror_dialogue import (
 
 style.apply()
 show_save_notice()
+if st.session_state.get("undo_toast"):
+    st.toast(st.session_state.pop("undo_toast"))
 data = ensure_structure(get_data())
 
 now_jst = datetime.now(JST)
@@ -3314,14 +3320,15 @@ if all_names:
 """, unsafe_allow_html=True)
     st.markdown("<br>", unsafe_allow_html=True)
 
-cols = st.columns(3)
+# 画像を背景にしたカード。見た目は style.py の「カウントカード」
+card_grid = st.container(key="count_grid")
 
 for i, (name, val) in enumerate(items.items()):
-    with cols[i % 3]:
+    with card_grid.container(key=f"count_card_{i}"):
         item = next((v for v in data["items"].values() if v["name"] == name), {})
         img_html = img_to_html(
             item.get("img", ""),
-            style="width:100%;border-radius:10px;margin-bottom:0.5em;object-fit:cover;max-height:180px;"
+            style="width:100%;height:100%;object-fit:cover;"
         )
         total_item = sum(item.get("counts", {}).values())
         dpct = dev_pct(total_item)
@@ -3362,16 +3369,24 @@ for i, (name, val) in enumerate(items.items()):
             "<div style='color:#604050;font-size:0.72em;margin:0.1em 0;'>属性未設定</div>"
         )
 
-        st.markdown(f"""
-<div class="ero-card" style="{card_style}">
-  {img_html}
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.2em;">
-    <h3 style="margin:0;">🌸 {name}</h3>
-    <span style="font-size:0.8em;font-weight:700;color:{danger_color};">{danger_icon} {danger_label}</span>
-  </div>
+        st.markdown(
+            f'<div class="count-face{" has-img" if img_html else ""}" style="{card_style}">'
+            f'{img_html}<div class="count-text">'
+            f'<div class="count-name">{html.escape(name)}</div>'
+            f'<div class="count-num">{val}</div>'
+            f'</div></div>',
+            unsafe_allow_html=True,
+        )
+
+        # カードに載せきれない情報は「⋮」にまとめる
+        with st.container(key=f"count_menu_{i}"):
+            with st.popover(":material/more_vert:"):
+                st.markdown(f"""
+<div class="count-detail" style="text-align:center;">
+  <h3 style="margin:0;">🌸 {html.escape(name)}</h3>
+  <div style="font-size:0.8em;font-weight:700;color:{danger_color};">{danger_icon} {danger_label}</div>
   {cat_html}
-  <div class="ero-count">{val}</div>
-  <div class="ero-label">{'敗北（' + selected_month + '）' if month_filter else '累計敗北回数'}</div>
+  <div class="ero-label">{'敗北（' + selected_month + '）' if month_filter else '累計敗北回数'}　{val} 回</div>
   {since_html}
   <div class="dev-bar-wrap"><div class="dev-bar" style="width:{dpct}%;"></div></div>
   <div style="color:#804060;font-size:0.75em;margin-bottom:0.3em;">開発度 {dpct}%</div>
@@ -3383,8 +3398,16 @@ for i, (name, val) in enumerate(items.items()):
 </div>
 """, unsafe_allow_html=True)
 
-        if can_count:
-            if st.button("💋 敗北射精", key=f"btn_{name}"):
+        with st.container(key=f"count_btns_{i}"):
+            undo_idx = latest_history_index(data, name, month_filter) if can_count else None
+            if st.button("−", key=f"undo_{name}", disabled=undo_idx is None):
+                entry = data["history"].pop(undo_idx)
+                undo_count_from_history(data, entry)
+                if save_with_notice(data):
+                    st.session_state.undo_toast = f"{name}：{entry['time'][:16]} の記録を取り消しました"
+                st.rerun()
+
+            if st.button("＋", key=f"btn_{name}", disabled=not can_count):
                 item_key = next((k for k, v in data["items"].items() if v["name"] == name), None)
                 if item_key:
                     counts_d = data["items"][item_key].get("counts")

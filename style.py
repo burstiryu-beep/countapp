@@ -303,6 +303,128 @@ img.cal-t:hover {
     background: #ff80ab;
     box-shadow: 0 0 8px rgba(255,64,129,0.7);
 }
+
+/* ===== カウントカード（画像の上にボタンを重ねる） ===== */
+.st-key-count_grid {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem !important;
+}
+[class*="st-key-count_card_"] {
+    position: relative;
+    aspect-ratio: 1;
+    container-type: inline-size;
+    gap: 0 !important;
+}
+[class*="st-key-count_card_"] > [data-testid="stElementContainer"] {
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+}
+.count-face {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #9c27b0;
+}
+.count-face img {
+    position: absolute;
+    inset: 0;
+    max-width: none;
+}
+.count-face.has-img::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(rgba(74,0,84,0.62), rgba(120,20,140,0.38) 45%, rgba(74,0,84,0.66));
+}
+.count-text {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    color: #fff;
+    text-align: center;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.75);
+}
+.count-name {
+    padding: 7cqw 20cqw 0;
+    font-size: clamp(11px, 9cqw, 20px);
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.count-num {
+    position: absolute;
+    inset: 28% 0 auto;
+    font-size: 24cqw;
+    line-height: 1.2;
+}
+[class*="st-key-count_menu_"] {
+    position: absolute !important;
+    top: 0;
+    right: 0;
+    width: auto !important;
+    z-index: 2;
+}
+[class*="st-key-count_btns_"] {
+    position: absolute !important;
+    inset: auto 0 0;
+    height: 36%;
+    z-index: 2;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 !important;
+}
+[class*="st-key-count_btns_"]::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 14%;
+    height: 68%;
+    border-left: 2px solid rgba(255,255,255,0.8);
+    pointer-events: none;
+}
+[class*="st-key-count_btns_"] > div,
+[class*="st-key-count_btns_"] .stButton,
+[class*="st-key-count_btns_"] .stButton > button {
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+}
+[class*="st-key-count_btns_"] .stButton > button,
+[class*="st-key-count_menu_"] button {
+    background: transparent !important;
+    color: #fff !important;
+    border: none !important;
+    border-radius: 14px !important;
+    box-shadow: none !important;
+    animation: none !important;
+    transform: none !important;
+    padding: 0 !important;
+    text-shadow: 0 1px 4px rgba(0,0,0,0.75);
+}
+[class*="st-key-count_btns_"] .stButton > button p {
+    font-size: clamp(22px, 15cqw, 36px) !important;
+    line-height: 1;
+}
+[class*="st-key-count_btns_"] .stButton > button:hover,
+[class*="st-key-count_btns_"] .stButton > button:active,
+[class*="st-key-count_menu_"] button:hover {
+    background: rgba(255,255,255,0.18) !important;
+}
+[class*="st-key-count_btns_"] .stButton > button:disabled { opacity: 0.35; }
+[class*="st-key-count_menu_"] button {
+    width: 36px !important;
+    min-height: 36px !important;
+    justify-content: center;
+}
+[data-testid="stPopoverBody"]:has(.count-detail) {
+    background: #1e0015 !important;
+    border: 1px solid #c2185b !important;
+}
 </style>
 """
 

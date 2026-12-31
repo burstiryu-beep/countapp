@@ -56,7 +56,8 @@ def cloud(tmp_path, monkeypatch):
 
     _current = FakeCloud()
     monkeypatch.setattr(storage, "DATA_FILE", tmp_path / "data.json")
-    return _current
+    yield _current
+    _current = FakeCloud()  # 次のテストにデータを残さない
 
 
 def make_data(*times, name="A"):
