@@ -1,10 +1,12 @@
-from datetime import date, datetime
+from datetime import datetime, timedelta, timezone
 
 import streamlit as st
 import style
 from core import get_data, ensure_structure
 from save_notice import save_with_notice, show_save_notice
 from utils import change_history_date, undo_count_from_history
+
+JST = timezone(timedelta(hours=9))
 
 style.apply()
 show_save_notice()
@@ -41,7 +43,7 @@ if data["history"]:
     new_date = st.date_input(
         "新しい日付",
         value=current_date,
-        max_value=date.today(),
+        max_value=max(datetime.now(JST).date(), current_date),
         key="edit_date"
     )
 
