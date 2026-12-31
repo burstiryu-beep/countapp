@@ -28,7 +28,8 @@ from mirror_dialogue import (
 )
 
 style.apply()
-show_save_notice()
+with st.container():  # 通知の有無で下のタブの位置がずれないように囲む
+    show_save_notice()
 if st.session_state.get("undo_toast"):
     st.toast(st.session_state.pop("undo_toast"))
 data = ensure_structure(get_data())
@@ -1966,78 +1967,10 @@ _raw_date = st.sidebar.date_input(
 )
 count_date = _raw_date if isinstance(_raw_date, date) else today_jst
 
-# ===== お言葉（敗北射精直後：強雌様に屈した感）=====
-if st.session_state.get("master_word"):
-    flash_name = st.session_state.get("defeat_flash_name", "")
-    flash_img = ""
-    if flash_name:
-        flash_item = next((v for v in data["items"].values() if v["name"] == flash_name), {})
-        flash_img = img_to_html(
-            flash_item.get("img", ""),
-            style="width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin:0.5em 0;",
-        )
-    st.markdown(f"""
-<div class="tease-wall" style="border-color:#ff4081;">
-  <div class="tease-badge">💞 情けない敗北射精</div>
-  {flash_img}
-  <div style="color:#ff80ab;font-size:0.85em;margin-top:0.2em;">💋 またとろけて負けちゃった</div>
-  <div class="tease-line" style="font-size:1.08em;">「{st.session_state.master_word}」</div>
-  <div style="color:#804060;font-size:0.78em;margin-top:0.4em;">いいのよ、情けなくて。記録できたわね。……余韻、まだ続くわよ</div>
-</div>
-""", unsafe_allow_html=True)
-    st.session_state.master_word = None
-    st.session_state.defeat_flash_name = None
-
-# ===== 射精後余韻 =====
-if st.session_state.get("mirror_afterglow"):
-    ag_name = st.session_state.get("mirror_afterglow_name") or ""
-    ag_line = st.session_state.get("mirror_afterglow_line") or ""
-    ag_n = int(st.session_state.get("mirror_afterglow_count", 1) or 1)
-    st.markdown(f"""
-<div class="tease-wall" style="border-color:#ff80ab;max-width:520px;margin:0 auto 0.8em;">
-  <div class="tease-badge">💋 射精後の余韻 ×{ag_n}</div>
-  <div class="mirror-chu" style="margin-top:0.4em;">ちゅっ……まだ離さない</div>
-  <div class="tease-line mirror-line-main" style="margin-top:0.4em;line-height:1.55;text-align:left;">
-    「{ag_line}」
-  </div>
-</div>
-""", unsafe_allow_html=True)
-    ag1, ag2, ag3 = st.columns(3)
-    with ag1:
-        if st.button("余韻をもう一度…口離さない", key="mirror_afterglow_more", use_container_width=True):
-            ag_item = next((v for v in data["items"].values() if v.get("name") == ag_name), {})
-            ag_tags = list(ag_item.get("weak_tags") or [])
-            ag_loss = mirror_loss_count(ag_name, data.get("history", []))
-            voice = st.session_state.get("mirror_voice", "sweet")
-            st.session_state.mirror_afterglow_count = ag_n + 1
-            st.session_state.mirror_afterglow_line = mirror_with_voice(
-                mirror_afterglow_lines(ag_name, ag_tags, ag_loss), voice, ag_name
-            )
-            st.rerun()
-    with ag2:
-        if st.button("もう一回口でイかせに来て", key="mirror_afterglow_restart", use_container_width=True):
-            st.session_state.mirror_afterglow = False
-            st.session_state.mirror_afterglow_line = None
-            st.session_state.mirror_afterglow_name = None
-            st.session_state.mirror_afterglow_count = 0
-            st.session_state.mirror_name = ag_name
-            st.session_state.mirror_onape_sel = ag_name
-            st.session_state.pop("mirror_open_base", None)
-            st.session_state.pop("mirror_hist_whisper", None)
-            _mirror_reset_play()
-            st.rerun()
-    with ag3:
-        if st.button("今日はここまで", key="mirror_afterglow_close", use_container_width=True):
-            st.session_state.mirror_afterglow = False
-            st.session_state.mirror_afterglow_line = None
-            st.session_state.mirror_afterglow_name = None
-            st.session_state.mirror_afterglow_count = 0
-            st.rerun()
-
-# 節目メッセージ
-if milestone_msg:
-    icon, text = milestone_msg
-    st.markdown(f"<div class='milestone-msg'>{icon} {text}</div>", unsafe_allow_html=True)
+# 記録直後の演出の置き場所。常に置いておかないと、演出が出たり消えたりするたびに
+# 下のタブの位置がずれて、選択中のタブが先頭に戻ってしまう
+top_area = st.container()
+tab_list, tab_data = st.tabs(["🌸 弱点一覧", "🪞 鏡チェック・データ"])
 
 # ===== 鏡チェック（本番常設）=====
 def _mirror_pick_item(pool, prefer_name=None, rec_boost=None):
@@ -2172,247 +2105,323 @@ def _mirror_record_defeat(name):
     _mirror_start_afterglow(name)
 
 
-_mirror_pool = [v for v in data["items"].values() if v.get("name")]
-_mirror_with_img = [v for v in _mirror_pool if v.get("img")]
-_mirror_names = [v.get("name") for v in (_mirror_with_img or _mirror_pool)]
-if _mirror_with_img or _mirror_pool:
-    _pool_for_pick = _mirror_with_img or _mirror_pool
-    if "mirror_name" not in st.session_state or st.session_state.mirror_name not in _mirror_names:
-        picked = _mirror_pick_item(_pool_for_pick, recent_name or rec_name, rec_boost=rec_name)
-        st.session_state.mirror_name = picked.get("name", "")
-        st.session_state.mirror_img = picked.get("img", "")
-        st.session_state.mirror_onape_sel = st.session_state.mirror_name
-        _mirror_reset_play()
+with top_area:
+    # ===== お言葉（敗北射精直後：強雌様に屈した感）=====
+    if st.session_state.get("master_word"):
+        flash_name = st.session_state.get("defeat_flash_name", "")
+        flash_img = ""
+        if flash_name:
+            flash_item = next((v for v in data["items"].values() if v["name"] == flash_name), {})
+            flash_img = img_to_html(
+                flash_item.get("img", ""),
+                style="width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin:0.5em 0;",
+            )
+        st.markdown(f"""
+<div class="tease-wall" style="border-color:#ff4081;">
+  <div class="tease-badge">💞 情けない敗北射精</div>
+  {flash_img}
+  <div style="color:#ff80ab;font-size:0.85em;margin-top:0.2em;">💋 またとろけて負けちゃった</div>
+  <div class="tease-line" style="font-size:1.08em;">「{st.session_state.master_word}」</div>
+  <div style="color:#804060;font-size:0.78em;margin-top:0.4em;">いいのよ、情けなくて。記録できたわね。……余韻、まだ続くわよ</div>
+</div>
+""", unsafe_allow_html=True)
+        st.session_state.master_word = None
+        st.session_state.defeat_flash_name = None
 
-    if rec_name and st.session_state.mirror_name == rec_name:
-        st.caption(f"💞 おすすめの {rec_name} が、いま口で来てるわよ")
-    elif rec_name and rec_name in _mirror_names:
-        if st.button(f"💞 おすすめの {rec_name} で鏡チェック", key="mirror_pick_rec", use_container_width=True):
-            _mirror_switch_to(rec_name, _mirror_with_img or _mirror_pool)
-            st.rerun()
+    # ===== 射精後余韻 =====
+    if st.session_state.get("mirror_afterglow"):
+        ag_name = st.session_state.get("mirror_afterglow_name") or ""
+        ag_line = st.session_state.get("mirror_afterglow_line") or ""
+        ag_n = int(st.session_state.get("mirror_afterglow_count", 1) or 1)
+        st.markdown(f"""
+<div class="tease-wall" style="border-color:#ff80ab;max-width:520px;margin:0 auto 0.8em;">
+  <div class="tease-badge">💋 射精後の余韻 ×{ag_n}</div>
+  <div class="mirror-chu" style="margin-top:0.4em;">ちゅっ……まだ離さない</div>
+  <div class="tease-line mirror-line-main" style="margin-top:0.4em;line-height:1.55;text-align:left;">
+    「{ag_line}」
+  </div>
+</div>
+""", unsafe_allow_html=True)
+        ag1, ag2, ag3 = st.columns(3)
+        with ag1:
+            if st.button("余韻をもう一度…口離さない", key="mirror_afterglow_more", use_container_width=True):
+                ag_item = next((v for v in data["items"].values() if v.get("name") == ag_name), {})
+                ag_tags = list(ag_item.get("weak_tags") or [])
+                ag_loss = mirror_loss_count(ag_name, data.get("history", []))
+                voice = st.session_state.get("mirror_voice", "sweet")
+                st.session_state.mirror_afterglow_count = ag_n + 1
+                st.session_state.mirror_afterglow_line = mirror_with_voice(
+                    mirror_afterglow_lines(ag_name, ag_tags, ag_loss), voice, ag_name
+                )
+                st.rerun()
+        with ag2:
+            if st.button("もう一回口でイかせに来て", key="mirror_afterglow_restart", use_container_width=True):
+                st.session_state.mirror_afterglow = False
+                st.session_state.mirror_afterglow_line = None
+                st.session_state.mirror_afterglow_name = None
+                st.session_state.mirror_afterglow_count = 0
+                st.session_state.mirror_name = ag_name
+                st.session_state.mirror_onape_sel = ag_name
+                st.session_state.pop("mirror_open_base", None)
+                st.session_state.pop("mirror_hist_whisper", None)
+                _mirror_reset_play()
+                st.session_state.undo_toast = "「🪞 鏡チェック・データ」タブで待ってるわ"
+                st.rerun()
+        with ag3:
+            if st.button("今日はここまで", key="mirror_afterglow_close", use_container_width=True):
+                st.session_state.mirror_afterglow = False
+                st.session_state.mirror_afterglow_line = None
+                st.session_state.mirror_afterglow_name = None
+                st.session_state.mirror_afterglow_count = 0
+                st.rerun()
 
-    if st.session_state.get("mirror_onape_sel") not in _mirror_names:
-        st.session_state.mirror_onape_sel = st.session_state.mirror_name
-    st.session_state.setdefault("mirror_step", 0)
-    st.session_state.setdefault("mirror_gauge", "touch")
-    st.session_state.setdefault("mirror_permit", None)
+    # 節目メッセージ
+    if milestone_msg:
+        icon, text = milestone_msg
+        st.markdown(f"<div class='milestone-msg'>{icon} {text}</div>", unsafe_allow_html=True)
 
-    st.markdown("<h3 style='text-align:center'>🪞 鏡チェック</h3>", unsafe_allow_html=True)
-    st.markdown(
-        "<div style='text-align:center;color:#ffb6d9;font-style:italic;font-size:0.9em;"
-        "margin-bottom:0.6em;'>フェラと亀頭キスと……乳首も。イかせに来てるわよ❤️</div>",
-        unsafe_allow_html=True,
-    )
+with tab_data:
+    _mirror_pool = [v for v in data["items"].values() if v.get("name")]
+    _mirror_with_img = [v for v in _mirror_pool if v.get("img")]
+    _mirror_names = [v.get("name") for v in (_mirror_with_img or _mirror_pool)]
+    if _mirror_with_img or _mirror_pool:
+        _pool_for_pick = _mirror_with_img or _mirror_pool
+        if "mirror_name" not in st.session_state or st.session_state.mirror_name not in _mirror_names:
+            picked = _mirror_pick_item(_pool_for_pick, recent_name or rec_name, rec_boost=rec_name)
+            st.session_state.mirror_name = picked.get("name", "")
+            st.session_state.mirror_img = picked.get("img", "")
+            st.session_state.mirror_onape_sel = st.session_state.mirror_name
+            _mirror_reset_play()
 
-    selected_onape = st.selectbox(
-        "どのオナペにイかせてもらう？",
-        _mirror_names,
-        key="mirror_onape_sel",
-    )
-    if selected_onape != st.session_state.get("mirror_name"):
-        if _mirror_switch_to(selected_onape, _mirror_with_img or _mirror_pool, sync_select=False):
-            st.rerun()
+        if rec_name and st.session_state.mirror_name == rec_name:
+            st.caption(f"💞 おすすめの {rec_name} が、いま口で来てるわよ")
+        elif rec_name and rec_name in _mirror_names:
+            if st.button(f"💞 おすすめの {rec_name} で鏡チェック", key="mirror_pick_rec", use_container_width=True):
+                _mirror_switch_to(rec_name, _mirror_with_img or _mirror_pool)
+                st.rerun()
 
-    mirror_name = st.session_state.mirror_name
-    mirror_item_key = next(
-        (k for k, v in data["items"].items() if v.get("name") == mirror_name),
-        None,
-    )
-    mirror_item = (
-        data["items"][mirror_item_key]
-        if mirror_item_key
-        else next(
-            (v for v in (_mirror_with_img or _mirror_pool) if v.get("name") == mirror_name),
-            (_mirror_with_img or _mirror_pool)[0],
+        if st.session_state.get("mirror_onape_sel") not in _mirror_names:
+            st.session_state.mirror_onape_sel = st.session_state.mirror_name
+        st.session_state.setdefault("mirror_step", 0)
+        st.session_state.setdefault("mirror_gauge", "touch")
+        st.session_state.setdefault("mirror_permit", None)
+
+        st.markdown("<h3 style='text-align:center'>🪞 鏡チェック</h3>", unsafe_allow_html=True)
+        st.markdown(
+            "<div style='text-align:center;color:#ffb6d9;font-style:italic;font-size:0.9em;"
+            "margin-bottom:0.6em;'>フェラと亀頭キスと……乳首も。イかせに来てるわよ❤️</div>",
+            unsafe_allow_html=True,
         )
-    )
-    st.session_state.mirror_img = mirror_item.get("img", "") or st.session_state.get("mirror_img", "")
-    mirror_name = mirror_item.get("name", mirror_name)
-    mirror_tags = list(mirror_item.get("weak_tags") or [])
-    mirror_note = str(mirror_item.get("mirror_note") or "")
-    mirror_loss_n = mirror_loss_count(mirror_name, data.get("history", []))
-    mirror_streak = mirror_loss_streak_days(mirror_name, data.get("history", []))
-    mirror_cal = mirror_calendar_whisper(mirror_name, data.get("history", []), count_date)
-    mirror_weak_lv = mirror_weak_level(mirror_loss_n)
-    st.session_state.setdefault("mirror_voice", "sweet")
-    st.session_state.setdefault("mirror_heat", "filthy")
-    st.session_state.setdefault("mirror_self_voice", True)
-    st.session_state.setdefault("mirror_dialogue", [])
-    st.session_state.setdefault("mirror_edge_loop", 0)
-    st.session_state.setdefault("mirror_dual_mouth", 0)
-    st.session_state.setdefault("mirror_dual_nipple", 0)
 
-    from ero_flavor import (
-        MIRROR_HEAT,
-        today_tease_menu,
-        render_today_menu_html,
-        DUAL_MOUTH_STEPS,
-        DUAL_NIPPLE_STEPS,
-        dual_mouth_line,
-        dual_nipple_line,
-        dual_sync_after,
-        render_dual_bars_html,
-    )
-    from categories import category_labels as _cat_labels_fn
-
-    voice_labs = [lab for _, lab in MIRROR_VOICES]
-    voice_keys = [k for k, _ in MIRROR_VOICES]
-    cur_voice = st.session_state.get("mirror_voice", "sweet")
-    try:
-        v_idx = voice_keys.index(cur_voice)
-    except ValueError:
-        v_idx = 0
-    voice_lab = st.radio(
-        "声のトーン",
-        voice_labs,
-        index=v_idx,
-        horizontal=True,
-        key="mirror_voice_radio",
-    )
-    mirror_voice = voice_keys[voice_labs.index(voice_lab)]
-    st.session_state.mirror_voice = mirror_voice
-
-    heat_labs = [lab for _, lab in MIRROR_HEAT]
-    heat_keys = [k for k, _ in MIRROR_HEAT]
-    cur_heat = st.session_state.get("mirror_heat", "filthy")
-    try:
-        h_idx = heat_keys.index(cur_heat)
-    except ValueError:
-        h_idx = 2
-    heat_lab = st.radio(
-        "エロ度",
-        heat_labs,
-        index=h_idx,
-        horizontal=True,
-        key="mirror_heat_radio",
-    )
-    mirror_heat = heat_keys[heat_labs.index(heat_lab)]
-    st.session_state.mirror_heat = mirror_heat
-    st.caption(
-        {"soft": "甘くとろける描写", "thick": "ぬるぬる濃い描写", "filthy": "どろどろ卑猥描写・めちゃエロ"}
-        .get(mirror_heat, "")
-    )
-    mirror_self_on = st.checkbox(
-        "自分の声（声だけ抵抗・体は正直）",
-        key="mirror_self_voice",
-        help="彼女のセリフのあいだに、抵抗する自分の声を挟むよ。体は正直なまま……",
-    )
-    if mirror_self_on:
-        st.caption("「やめて…」って言いながら、腰と先が正直になる独り言が出るわ")
-    if mirror_weak_lv >= 1:
-        lv_lbl = "育ってきた弱点" if mirror_weak_lv == 1 else "完成した弱点"
-        st.caption(f"弱点成長：{mirror_name}に累計 {mirror_loss_n} 回負け → {lv_lbl}")
-
-    mirror_img_html = img_to_html(
-        st.session_state.mirror_img,
-        style="width:100%;max-height:360px;object-fit:cover;border-radius:14px;",
-    )
-
-    # 前回の負け囁き
-    if (
-        "mirror_hist_whisper" not in st.session_state
-        or st.session_state.get("mirror_hist_for") != mirror_name
-    ):
-        st.session_state.mirror_hist_whisper = mirror_history_whisper(
-            mirror_name, data.get("history", [])
+        selected_onape = st.selectbox(
+            "どのオナペにイかせてもらう？",
+            _mirror_names,
+            key="mirror_onape_sel",
         )
-        st.session_state.mirror_hist_for = mirror_name
+        if selected_onape != st.session_state.get("mirror_name"):
+            if _mirror_switch_to(selected_onape, _mirror_with_img or _mirror_pool, sync_select=False):
+                st.rerun()
 
-    # 開いた瞬間のささやき（回答前）
-    if (
-        "mirror_open_base" not in st.session_state
-        or st.session_state.get("mirror_open_for") != mirror_name
-    ):
-        open_lines = [
-            (
-                f"{mirror_name}、フェラと亀頭キスでイかせに来たわよ。"
-                f"先端にちゅってして、熱い口で包んで……出るまで離さないつもり。"
-                f"いま、どのくらい弱い？正直に言いなさい。"
-            ),
-            (
-                f"ふふ、今日は焦らして終わらせないわ。"
-                f"口でして、先端にちゅっちゅして、そのままイかせる。"
-                f"{mirror_name}の唇と喉、想像しながら状態を報告しなさい。"
-            ),
-            (
-                f"咥えて、キスして、イかせる。その前提で来てるの。"
-                f"{mirror_name}が弱い先にキスしてから奥まで咥えるところ……もう浮かんでるでしょ。"
-                f"いまの体、どこまでとろけてる？"
-            ),
-            (
-                f"{mirror_name}のフェラ想像してるでしょ。亀頭キスつきよ。"
-                f"ちゅってされるたび腰が引けて、咥えられたら頭真っ白……その続きまで付き合うわ。"
-                f"だから正直に。硬い？触ってる？もうイキそう？"
-            ),
-            (
-                f"手じゃなく口で行かせてあげる。先端ちゅっちゅしながらね。"
-                f"{mirror_name}の唇が先をふさいで、ぬるっと咥えて、またキス。"
-                f"そのつもりで、いまの弱さを見せなさい。"
-            ),
-            (
-                f"見てるだけで疼くなら、もう負けはじまってるわ。"
-                f"{mirror_name}が口で来て、亀頭にキスして、フェラで仕上げる……逃げ道ないわよ。"
-                f"ふふ、イかせに来たの。状態、言いなさい。"
-            ),
-        ]
-        if ab_days and ab_days >= 2:
-            open_lines.append(
-                (
-                    f"{ab_days}日分、口と亀頭キスで全部出させてあげる。"
-                    f"溜めた先端に{mirror_name}がちゅってして、奥まで咥えて受け止めるわ。"
-                    f"……溜めたまま来なさい。今日はちゃんとイかせるから。"
-                )
-            )
-        if any(t.startswith("乳首") for t in mirror_tags):
-            open_lines.append(
-                (
-                    f"……乳首も弱いの、覚えてるわよ。"
-                    f"{mirror_name}が口で来ながら、乳首も摘まんで舐める。"
-                    f"上下同時に堕とすつもり。いまの弱さ、正直に言いなさい。"
-                )
-            )
-            open_lines.append(
-                (
-                    f"フェラだけじゃないわ。乳首責め、効くんでしょ❤️"
-                    f"{mirror_name}が先端にちゅってして、乳首もちゅってする……想像しなさい。"
-                    f"同時にイかせに来てるの。状態、報告して。"
-                )
-            )
-        if mirror_streak >= 3:
-            open_lines.append(
-                (
-                    f"{mirror_streak}日連続で{mirror_name}の口に負けてるわね。"
-                    f"……今日も同じ負け方、続ける？咥えられて、ちゅってされて、情けなくイく番よ。"
-                )
-            )
-        weak_open = mirror_weak_flavor(mirror_name, mirror_tags, mirror_loss_n, mirror_note)
-        chosen = random.choice(open_lines)
-        if weak_open:
-            chosen = f"{chosen}{weak_open}"
-        st.session_state.mirror_open_base = chosen
-        st.session_state.mirror_open_for = mirror_name
-
-    st.session_state.mirror_open_line = mirror_with_voice(
-        st.session_state.mirror_open_base, mirror_voice, mirror_name, heat=mirror_heat
-    )
-
-    # 今日の責めメニュー
-    mirror_cats = _cat_labels_fn(data, mirror_item.get("categories") or [])
-    _menu = today_tease_menu(mirror_name, today_str, mirror_tags, mirror_cats)
-    st.markdown(render_today_menu_html(_menu), unsafe_allow_html=True)
-
-    _open_self_html = ""
-    if st.session_state.get("mirror_self_voice", True):
-        _open_self = self_resist_line(
-            "open",
-            mirror_name,
-            gauge=st.session_state.get("mirror_gauge"),
-            heat=mirror_heat,
-            edge_n=st.session_state.get("mirror_edge_loop", 0),
+        mirror_name = st.session_state.mirror_name
+        mirror_item_key = next(
+            (k for k, v in data["items"].items() if v.get("name") == mirror_name),
+            None,
         )
-        _open_self_html = render_self_voice_html(_open_self)
+        mirror_item = (
+            data["items"][mirror_item_key]
+            if mirror_item_key
+            else next(
+                (v for v in (_mirror_with_img or _mirror_pool) if v.get("name") == mirror_name),
+                (_mirror_with_img or _mirror_pool)[0],
+            )
+        )
+        st.session_state.mirror_img = mirror_item.get("img", "") or st.session_state.get("mirror_img", "")
+        mirror_name = mirror_item.get("name", mirror_name)
+        mirror_tags = list(mirror_item.get("weak_tags") or [])
+        mirror_note = str(mirror_item.get("mirror_note") or "")
+        mirror_loss_n = mirror_loss_count(mirror_name, data.get("history", []))
+        mirror_streak = mirror_loss_streak_days(mirror_name, data.get("history", []))
+        mirror_cal = mirror_calendar_whisper(mirror_name, data.get("history", []), count_date)
+        mirror_weak_lv = mirror_weak_level(mirror_loss_n)
+        st.session_state.setdefault("mirror_voice", "sweet")
+        st.session_state.setdefault("mirror_heat", "filthy")
+        st.session_state.setdefault("mirror_self_voice", True)
+        st.session_state.setdefault("mirror_dialogue", [])
+        st.session_state.setdefault("mirror_edge_loop", 0)
+        st.session_state.setdefault("mirror_dual_mouth", 0)
+        st.session_state.setdefault("mirror_dual_nipple", 0)
 
-    st.markdown(f"""
+        from ero_flavor import (
+            MIRROR_HEAT,
+            today_tease_menu,
+            render_today_menu_html,
+            DUAL_MOUTH_STEPS,
+            DUAL_NIPPLE_STEPS,
+            dual_mouth_line,
+            dual_nipple_line,
+            dual_sync_after,
+            render_dual_bars_html,
+        )
+        from categories import category_labels as _cat_labels_fn
+
+        voice_labs = [lab for _, lab in MIRROR_VOICES]
+        voice_keys = [k for k, _ in MIRROR_VOICES]
+        cur_voice = st.session_state.get("mirror_voice", "sweet")
+        try:
+            v_idx = voice_keys.index(cur_voice)
+        except ValueError:
+            v_idx = 0
+        voice_lab = st.radio(
+            "声のトーン",
+            voice_labs,
+            index=v_idx,
+            horizontal=True,
+            key="mirror_voice_radio",
+        )
+        mirror_voice = voice_keys[voice_labs.index(voice_lab)]
+        st.session_state.mirror_voice = mirror_voice
+
+        heat_labs = [lab for _, lab in MIRROR_HEAT]
+        heat_keys = [k for k, _ in MIRROR_HEAT]
+        cur_heat = st.session_state.get("mirror_heat", "filthy")
+        try:
+            h_idx = heat_keys.index(cur_heat)
+        except ValueError:
+            h_idx = 2
+        heat_lab = st.radio(
+            "エロ度",
+            heat_labs,
+            index=h_idx,
+            horizontal=True,
+            key="mirror_heat_radio",
+        )
+        mirror_heat = heat_keys[heat_labs.index(heat_lab)]
+        st.session_state.mirror_heat = mirror_heat
+        st.caption(
+            {"soft": "甘くとろける描写", "thick": "ぬるぬる濃い描写", "filthy": "どろどろ卑猥描写・めちゃエロ"}
+            .get(mirror_heat, "")
+        )
+        mirror_self_on = st.checkbox(
+            "自分の声（声だけ抵抗・体は正直）",
+            key="mirror_self_voice",
+            help="彼女のセリフのあいだに、抵抗する自分の声を挟むよ。体は正直なまま……",
+        )
+        if mirror_self_on:
+            st.caption("「やめて…」って言いながら、腰と先が正直になる独り言が出るわ")
+        if mirror_weak_lv >= 1:
+            lv_lbl = "育ってきた弱点" if mirror_weak_lv == 1 else "完成した弱点"
+            st.caption(f"弱点成長：{mirror_name}に累計 {mirror_loss_n} 回負け → {lv_lbl}")
+
+        mirror_img_html = img_to_html(
+            st.session_state.mirror_img,
+            style="width:100%;max-height:360px;object-fit:cover;border-radius:14px;",
+        )
+
+        # 前回の負け囁き
+        if (
+            "mirror_hist_whisper" not in st.session_state
+            or st.session_state.get("mirror_hist_for") != mirror_name
+        ):
+            st.session_state.mirror_hist_whisper = mirror_history_whisper(
+                mirror_name, data.get("history", [])
+            )
+            st.session_state.mirror_hist_for = mirror_name
+
+        # 開いた瞬間のささやき（回答前）
+        if (
+            "mirror_open_base" not in st.session_state
+            or st.session_state.get("mirror_open_for") != mirror_name
+        ):
+            open_lines = [
+                (
+                    f"{mirror_name}、フェラと亀頭キスでイかせに来たわよ。"
+                    f"先端にちゅってして、熱い口で包んで……出るまで離さないつもり。"
+                    f"いま、どのくらい弱い？正直に言いなさい。"
+                ),
+                (
+                    f"ふふ、今日は焦らして終わらせないわ。"
+                    f"口でして、先端にちゅっちゅして、そのままイかせる。"
+                    f"{mirror_name}の唇と喉、想像しながら状態を報告しなさい。"
+                ),
+                (
+                    f"咥えて、キスして、イかせる。その前提で来てるの。"
+                    f"{mirror_name}が弱い先にキスしてから奥まで咥えるところ……もう浮かんでるでしょ。"
+                    f"いまの体、どこまでとろけてる？"
+                ),
+                (
+                    f"{mirror_name}のフェラ想像してるでしょ。亀頭キスつきよ。"
+                    f"ちゅってされるたび腰が引けて、咥えられたら頭真っ白……その続きまで付き合うわ。"
+                    f"だから正直に。硬い？触ってる？もうイキそう？"
+                ),
+                (
+                    f"手じゃなく口で行かせてあげる。先端ちゅっちゅしながらね。"
+                    f"{mirror_name}の唇が先をふさいで、ぬるっと咥えて、またキス。"
+                    f"そのつもりで、いまの弱さを見せなさい。"
+                ),
+                (
+                    f"見てるだけで疼くなら、もう負けはじまってるわ。"
+                    f"{mirror_name}が口で来て、亀頭にキスして、フェラで仕上げる……逃げ道ないわよ。"
+                    f"ふふ、イかせに来たの。状態、言いなさい。"
+                ),
+            ]
+            if ab_days and ab_days >= 2:
+                open_lines.append(
+                    (
+                        f"{ab_days}日分、口と亀頭キスで全部出させてあげる。"
+                        f"溜めた先端に{mirror_name}がちゅってして、奥まで咥えて受け止めるわ。"
+                        f"……溜めたまま来なさい。今日はちゃんとイかせるから。"
+                    )
+                )
+            if any(t.startswith("乳首") for t in mirror_tags):
+                open_lines.append(
+                    (
+                        f"……乳首も弱いの、覚えてるわよ。"
+                        f"{mirror_name}が口で来ながら、乳首も摘まんで舐める。"
+                        f"上下同時に堕とすつもり。いまの弱さ、正直に言いなさい。"
+                    )
+                )
+                open_lines.append(
+                    (
+                        f"フェラだけじゃないわ。乳首責め、効くんでしょ❤️"
+                        f"{mirror_name}が先端にちゅってして、乳首もちゅってする……想像しなさい。"
+                        f"同時にイかせに来てるの。状態、報告して。"
+                    )
+                )
+            if mirror_streak >= 3:
+                open_lines.append(
+                    (
+                        f"{mirror_streak}日連続で{mirror_name}の口に負けてるわね。"
+                        f"……今日も同じ負け方、続ける？咥えられて、ちゅってされて、情けなくイく番よ。"
+                    )
+                )
+            weak_open = mirror_weak_flavor(mirror_name, mirror_tags, mirror_loss_n, mirror_note)
+            chosen = random.choice(open_lines)
+            if weak_open:
+                chosen = f"{chosen}{weak_open}"
+            st.session_state.mirror_open_base = chosen
+            st.session_state.mirror_open_for = mirror_name
+
+        st.session_state.mirror_open_line = mirror_with_voice(
+            st.session_state.mirror_open_base, mirror_voice, mirror_name, heat=mirror_heat
+        )
+
+        # 今日の責めメニュー
+        mirror_cats = _cat_labels_fn(data, mirror_item.get("categories") or [])
+        _menu = today_tease_menu(mirror_name, today_str, mirror_tags, mirror_cats)
+        st.markdown(render_today_menu_html(_menu), unsafe_allow_html=True)
+
+        _open_self_html = ""
+        if st.session_state.get("mirror_self_voice", True):
+            _open_self = self_resist_line(
+                "open",
+                mirror_name,
+                gauge=st.session_state.get("mirror_gauge"),
+                heat=mirror_heat,
+                edge_n=st.session_state.get("mirror_edge_loop", 0),
+            )
+            _open_self_html = render_self_voice_html(_open_self)
+
+        st.markdown(f"""
 <div class="tease-wall" style="max-width:520px;margin:0 auto 0.8em;">
   <div class="tease-badge">💋 {mirror_name} が口と乳首で来るわよ❤️</div>
   {mirror_img_html if mirror_img_html else ''}
@@ -2428,414 +2437,414 @@ if _mirror_with_img or _mirror_pool:
   {f'<div class="mirror-after-delay" style="color:#ff80ab;font-style:italic;font-size:0.82em;margin-top:0.5em;line-height:1.4;text-align:left;">「{mirror_cal}」</div>' if mirror_cal else ''}
 </div>
 """, unsafe_allow_html=True)
-    if not mirror_img_html:
-        raw = st.session_state.mirror_img or ""
-        if raw.startswith("data:") and "," in raw:
-            try:
-                import base64
-                from io import BytesIO
-                st.image(BytesIO(base64.b64decode(raw.split(",", 1)[1])), use_container_width=True)
-            except Exception:
-                st.caption("画像を読み込めなかったわ……別の子を見てみて")
-        else:
-            st.caption("この子はまだ画像がないわ。でも口では来れるわよ")
+        if not mirror_img_html:
+            raw = st.session_state.mirror_img or ""
+            if raw.startswith("data:") and "," in raw:
+                try:
+                    import base64
+                    from io import BytesIO
+                    st.image(BytesIO(base64.b64decode(raw.split(",", 1)[1])), use_container_width=True)
+                except Exception:
+                    st.caption("画像を読み込めなかったわ……別の子を見てみて")
+            else:
+                st.caption("この子はまだ画像がないわ。でも口では来れるわよ")
 
-    # --- 弱点メモ ---
-    with st.expander("弱点メモ（セリフに混ざるよ）", expanded=False):
-        picked_tags = st.multiselect(
-            f"{mirror_name}の口プレイ／乳首弱点",
-            MIRROR_WEAK_OPTIONS,
-            default=[t for t in mirror_tags if t in MIRROR_WEAK_OPTIONS],
-            key=f"mirror_weak_sel_{mirror_name}",
-        )
-        note_input = st.text_area(
-            "いまの状態（自己申告・次のセリフに混ざる）",
-            value=mirror_note,
-            key=f"mirror_note_input_{mirror_name}",
-            placeholder="例：乳首摘ままれてる、先端ちゅう中、もう出そう…",
-            max_chars=120,
-        )
-        if st.button("弱点メモを保存", key="mirror_weak_save", use_container_width=True):
-            if mirror_item_key:
-                data["items"][mirror_item_key]["weak_tags"] = list(picked_tags)
-                data["items"][mirror_item_key]["mirror_note"] = note_input.strip()
-                save_with_notice(data, "保存したわ。次のセリフから混ざるわよ")
-                st.session_state.pop("mirror_open_base", None)
-                st.rerun()
-        if mirror_tags:
-            st.caption("弱点タグ: " + " / ".join(mirror_tags))
-        if len(mirror_tags) >= 2:
-            st.caption("弱点コンボ有効（2つ以上で専用セリフ）")
+        # --- 弱点メモ ---
+        with st.expander("弱点メモ（セリフに混ざるよ）", expanded=False):
+            picked_tags = st.multiselect(
+                f"{mirror_name}の口プレイ／乳首弱点",
+                MIRROR_WEAK_OPTIONS,
+                default=[t for t in mirror_tags if t in MIRROR_WEAK_OPTIONS],
+                key=f"mirror_weak_sel_{mirror_name}",
+            )
+            note_input = st.text_area(
+                "いまの状態（自己申告・次のセリフに混ざる）",
+                value=mirror_note,
+                key=f"mirror_note_input_{mirror_name}",
+                placeholder="例：乳首摘ままれてる、先端ちゅう中、もう出そう…",
+                max_chars=120,
+            )
+            if st.button("弱点メモを保存", key="mirror_weak_save", use_container_width=True):
+                if mirror_item_key:
+                    data["items"][mirror_item_key]["weak_tags"] = list(picked_tags)
+                    data["items"][mirror_item_key]["mirror_note"] = note_input.strip()
+                    save_with_notice(data, "保存したわ。次のセリフから混ざるわよ")
+                    st.session_state.pop("mirror_open_base", None)
+                    st.rerun()
+            if mirror_tags:
+                st.caption("弱点タグ: " + " / ".join(mirror_tags))
+            if len(mirror_tags) >= 2:
+                st.caption("弱点コンボ有効（2つ以上で専用セリフ）")
 
-    # --- イキそうゲージ ---
-    st.markdown("##### イキそうゲージ")
-    g_labels = [f"{lab}" for _, lab, _ in MIRROR_GAUGE]
-    g_keys = [k for k, _, _ in MIRROR_GAUGE]
-    g_pcts = {k: p for k, _, p in MIRROR_GAUGE}
-    cur_g = st.session_state.get("mirror_gauge", "touch")
-    try:
-        g_idx = g_keys.index(cur_g)
-    except ValueError:
-        g_idx = 0
-        cur_g = g_keys[0]
-    # 初回 or プログラム更新時のみ、radio を描画前に合わせる（描画後の書込は不可）
-    if st.session_state.pop("_mirror_gauge_sync", False) or "mirror_gauge_radio" not in st.session_state:
-        st.session_state.mirror_gauge_radio = g_labels[g_idx]
-    g_choice = st.radio(
-        "いまどのくらい？",
-        g_labels,
-        horizontal=True,
-        key="mirror_gauge_radio",
-        label_visibility="collapsed",
-    )
-    new_g = g_keys[g_labels.index(g_choice)]
-    gauge_pct = g_pcts[new_g]
-    hot_cls = "mirror-gauge-hot" if new_g in ("near", "cum") else ""
-    st.markdown(f"""
+        # --- イキそうゲージ ---
+        st.markdown("##### イキそうゲージ")
+        g_labels = [f"{lab}" for _, lab, _ in MIRROR_GAUGE]
+        g_keys = [k for k, _, _ in MIRROR_GAUGE]
+        g_pcts = {k: p for k, _, p in MIRROR_GAUGE}
+        cur_g = st.session_state.get("mirror_gauge", "touch")
+        try:
+            g_idx = g_keys.index(cur_g)
+        except ValueError:
+            g_idx = 0
+            cur_g = g_keys[0]
+        # 初回 or プログラム更新時のみ、radio を描画前に合わせる（描画後の書込は不可）
+        if st.session_state.pop("_mirror_gauge_sync", False) or "mirror_gauge_radio" not in st.session_state:
+            st.session_state.mirror_gauge_radio = g_labels[g_idx]
+        g_choice = st.radio(
+            "いまどのくらい？",
+            g_labels,
+            horizontal=True,
+            key="mirror_gauge_radio",
+            label_visibility="collapsed",
+        )
+        new_g = g_keys[g_labels.index(g_choice)]
+        gauge_pct = g_pcts[new_g]
+        hot_cls = "mirror-gauge-hot" if new_g in ("near", "cum") else ""
+        st.markdown(f"""
 <div class="{hot_cls}" style="max-width:520px;margin:0.2em auto 0.6em;">
   <div class="dev-bar-wrap" style="height:12px;"><div class="dev-bar" style="width:{gauge_pct}%;"></div></div>
   <div style="text-align:center;color:#ff80ab;font-size:0.78em;">{g_choice}</div>
 </div>
 """, unsafe_allow_html=True)
-    if new_g != st.session_state.get("mirror_gauge"):
-        st.session_state.mirror_gauge = new_g
-        _mirror_append_exchange(
-            mirror_with_voice(
-                mirror_gauge_lines(new_g, mirror_name, mirror_tags, mirror_loss_n, mirror_note),
-                mirror_voice,
+        if new_g != st.session_state.get("mirror_gauge"):
+            st.session_state.mirror_gauge = new_g
+            _mirror_append_exchange(
+                mirror_with_voice(
+                    mirror_gauge_lines(new_g, mirror_name, mirror_tags, mirror_loss_n, mirror_note),
+                    mirror_voice,
+                    mirror_name,
+                    heat=mirror_heat,
+                ),
+                f"ゲージは正直ね。……{mirror_name}の口プレイ、この熱に合わせてくるわよ。",
+                choice=f"gauge_{new_g}",
+                name=mirror_name,
+            )
+            if new_g != "cum":
+                st.session_state.mirror_permit = None
+            st.rerun()
+
+        def _mirror_pick(choice):
+            main, after = mirror_enrich(
+                choice,
                 mirror_name,
+                ab_days,
+                mirror_tags,
+                st.session_state.get("mirror_gauge"),
+                mirror_loss_n,
+                mirror_voice,
+                mirror_note,
                 heat=mirror_heat,
-            ),
-            f"ゲージは正直ね。……{mirror_name}の口プレイ、この熱に合わせてくるわよ。",
-            choice=f"gauge_{new_g}",
-            name=mirror_name,
+            )
+            _mirror_append_exchange(main, after, choice=choice, name=mirror_name)
+            if choice in _MIRROR_FINISH_KEYS or st.session_state.get("mirror_gauge") == "cum":
+                st.session_state.mirror_permit = "ask"
+                st.session_state.mirror_permit_line = None
+            st.rerun()
+
+        st.markdown(
+            "<div style='text-align:center;color:#ff80ab;font-size:0.78em;margin:0.4em 0 0.6em;'>"
+            "口とキスと……乳首も、よ。返事しながら、対話しながら堕ちなさい❤️</div>",
+            unsafe_allow_html=True,
         )
-        if new_g != "cum":
-            st.session_state.mirror_permit = None
-        st.rerun()
 
-    def _mirror_pick(choice):
-        main, after = mirror_enrich(
-            choice,
-            mirror_name,
-            ab_days,
-            mirror_tags,
-            st.session_state.get("mirror_gauge"),
-            mirror_loss_n,
-            mirror_voice,
-            mirror_note,
-            heat=mirror_heat,
+        # --- 敗北対話（複数ターン）---
+        _dlg = list(st.session_state.get("mirror_dialogue") or [])
+        _turn_n = dialogue_turn_count(_dlg)
+        st.markdown("##### 💬 対話で敗北射精")
+        st.caption(
+            f"彼女に返事すると会話が積み上がるよ（いま {_turn_n} 往復）。"
+            "抵抗しても欲しがっても、体は正直なまま……"
         )
-        _mirror_append_exchange(main, after, choice=choice, name=mirror_name)
-        if choice in _MIRROR_FINISH_KEYS or st.session_state.get("mirror_gauge") == "cum":
-            st.session_state.mirror_permit = "ask"
-            st.session_state.mirror_permit_line = None
-        st.rerun()
 
-    st.markdown(
-        "<div style='text-align:center;color:#ff80ab;font-size:0.78em;margin:0.4em 0 0.6em;'>"
-        "口とキスと……乳首も、よ。返事しながら、対話しながら堕ちなさい❤️</div>",
-        unsafe_allow_html=True,
-    )
-
-    # --- 敗北対話（複数ターン）---
-    _dlg = list(st.session_state.get("mirror_dialogue") or [])
-    _turn_n = dialogue_turn_count(_dlg)
-    st.markdown("##### 💬 対話で敗北射精")
-    st.caption(
-        f"彼女に返事すると会話が積み上がるよ（いま {_turn_n} 往復）。"
-        "抵抗しても欲しがっても、体は正直なまま……"
-    )
-
-    _opts = dialogue_options(
-        _turn_n,
-        gauge=st.session_state.get("mirror_gauge"),
-        permit=st.session_state.get("mirror_permit"),
-    )
-    st.caption("あなたの返事")
-    _cols = st.columns(2)
-    for i, (okey, olabel) in enumerate(_opts):
-        with _cols[i % 2]:
-            if st.button(olabel, key=f"mirror_dlg_{okey}_{_turn_n}_{i}", use_container_width=True):
-                main, after, new_g, permit_hint = dialogue_her_lines(
-                    okey,
-                    mirror_name,
-                    _turn_n + 1,
-                    gauge=st.session_state.get("mirror_gauge"),
-                    tags=mirror_tags,
-                    loss_n=mirror_loss_n,
-                )
-                main = mirror_with_voice(main, mirror_voice, mirror_name, heat=mirror_heat)
-                you_spoken = olabel
-                dlg = list(st.session_state.get("mirror_dialogue") or [])
-                dlg.append({
-                    "role": "you",
-                    "text": you_spoken,
-                    "choice": okey,
-                    "turn": _turn_n + 1,
-                })
-                st.session_state.mirror_dialogue = dlg
-                body_aside = ""
-                if st.session_state.get("mirror_self_voice", True):
-                    body_aside = self_resist_line(
-                        f"dlg_{okey}_t{_turn_n + 1}",
+        _opts = dialogue_options(
+            _turn_n,
+            gauge=st.session_state.get("mirror_gauge"),
+            permit=st.session_state.get("mirror_permit"),
+        )
+        st.caption("あなたの返事")
+        _cols = st.columns(2)
+        for i, (okey, olabel) in enumerate(_opts):
+            with _cols[i % 2]:
+                if st.button(olabel, key=f"mirror_dlg_{okey}_{_turn_n}_{i}", use_container_width=True):
+                    main, after, new_g, permit_hint = dialogue_her_lines(
+                        okey,
                         mirror_name,
+                        _turn_n + 1,
                         gauge=st.session_state.get("mirror_gauge"),
-                        heat=mirror_heat,
-                        edge_n=st.session_state.get("mirror_edge_loop", 0),
+                        tags=mirror_tags,
+                        loss_n=mirror_loss_n,
                     )
+                    main = mirror_with_voice(main, mirror_voice, mirror_name, heat=mirror_heat)
+                    you_spoken = olabel
+                    dlg = list(st.session_state.get("mirror_dialogue") or [])
+                    dlg.append({
+                        "role": "you",
+                        "text": you_spoken,
+                        "choice": okey,
+                        "turn": _turn_n + 1,
+                    })
+                    st.session_state.mirror_dialogue = dlg
+                    body_aside = ""
+                    if st.session_state.get("mirror_self_voice", True):
+                        body_aside = self_resist_line(
+                            f"dlg_{okey}_t{_turn_n + 1}",
+                            mirror_name,
+                            gauge=st.session_state.get("mirror_gauge"),
+                            heat=mirror_heat,
+                            edge_n=st.session_state.get("mirror_edge_loop", 0),
+                        )
+                    _mirror_append_exchange(
+                        main,
+                        after,
+                        choice=f"dlg_{okey}",
+                        name=mirror_name,
+                        you_line=body_aside,
+                    )
+                    if new_g and new_g != st.session_state.get("mirror_gauge"):
+                        _mirror_set_gauge(new_g)
+                    if permit_hint:
+                        st.session_state.mirror_permit = permit_hint
+                        if permit_hint == "ask":
+                            st.session_state.mirror_permit_line = None
+                    st.rerun()
+
+        _dlg = list(st.session_state.get("mirror_dialogue") or [])
+        if _dlg:
+            st.markdown(render_dialogue_html(_dlg, mirror_name), unsafe_allow_html=True)
+            if st.button("対話をクリア", key="mirror_dlg_clear", use_container_width=True):
+                st.session_state.mirror_dialogue = []
+                st.session_state.mirror_reply_text = None
+                st.session_state.mirror_after_text = None
+                st.rerun()
+
+        st.caption("反応（短押しでも対話に積み上がる）")
+        r1, r2, r3 = st.columns(3)
+        with r1:
+            if st.button("もう硬い…咥えられそう", key="mirror_hard", use_container_width=True):
+                _mirror_pick("hard")
+        with r2:
+            if st.button("フェラしてほしい", key="mirror_want", use_container_width=True):
+                _mirror_pick("want")
+        with r3:
+            if st.button("言えない…でも口が欲しい", key="mirror_silent", use_container_width=True):
+                _mirror_pick("silent")
+
+        st.caption("進捗")
+        p1, p2, p3 = st.columns(3)
+        with p1:
+            if st.button("触りながら口想像してる", key="mirror_start", use_container_width=True):
+                _mirror_pick("start")
+        with p2:
+            if st.button("しごいてる…フェラが欲しい", key="mirror_stroke", use_container_width=True):
+                _mirror_pick("stroke")
+        with p3:
+            if st.button("イキそう…口でイカせて", key="mirror_edge", use_container_width=True):
+                _mirror_set_gauge("cum")
+                _mirror_pick("edge")
+
+        st.caption("乳首責め❤️")
+        n1, n2, n3 = st.columns(3)
+        with n1:
+            if st.button("乳首…摘まんで", key="mirror_nipple", use_container_width=True):
+                _mirror_pick("nipple")
+        with n2:
+            if st.button("乳首舐めてちゅって", key="mirror_nipple_lick", use_container_width=True):
+                _mirror_pick("nipple_lick")
+        with n3:
+            if st.button("乳首＋口で同時に…", key="mirror_nipple_mouth", use_container_width=True):
+                _mirror_set_gauge("near")
+                _mirror_pick("nipple_mouth")
+
+        # --- 同時責めタイムライン（口×乳首並列）---
+        st.markdown("##### 同時責めタイムライン❤️")
+        st.caption("口と乳首、別々に進めて上下どっちが先に落とすか競争よ")
+        mouth_i = int(st.session_state.get("mirror_dual_mouth", 0) or 0)
+        nipple_i = int(st.session_state.get("mirror_dual_nipple", 0) or 0)
+        mouth_i = max(0, min(mouth_i, len(DUAL_MOUTH_STEPS) - 1))
+        nipple_i = max(0, min(nipple_i, len(DUAL_NIPPLE_STEPS) - 1))
+        st.markdown(render_dual_bars_html(mouth_i, nipple_i), unsafe_allow_html=True)
+        dm1, dm2 = st.columns(2)
+        with dm1:
+            if st.button(
+                f"💋 口を進める（{DUAL_MOUTH_STEPS[mouth_i][0]}）",
+                key="dual_mouth_go",
+                use_container_width=True,
+            ):
+                sk = DUAL_MOUTH_STEPS[mouth_i][1]
+                line = dual_mouth_line(sk, mirror_name)
                 _mirror_append_exchange(
-                    main,
-                    after,
-                    choice=f"dlg_{okey}",
+                    mirror_with_voice(line, mirror_voice, mirror_name, heat=mirror_heat),
+                    dual_sync_after(mouth_i, nipple_i, mirror_name),
+                    choice=f"dual_mouth_{sk}",
                     name=mirror_name,
-                    you_line=body_aside,
                 )
-                if new_g and new_g != st.session_state.get("mirror_gauge"):
-                    _mirror_set_gauge(new_g)
-                if permit_hint:
-                    st.session_state.mirror_permit = permit_hint
-                    if permit_hint == "ask":
-                        st.session_state.mirror_permit_line = None
+                if mouth_i < len(DUAL_MOUTH_STEPS) - 1:
+                    st.session_state.mirror_dual_mouth = mouth_i + 1
+                else:
+                    _mirror_set_gauge("cum")
+                    st.session_state.mirror_permit = "ask"
+                if mouth_i >= 2 and nipple_i >= 2:
+                    _mirror_set_gauge("near")
                 st.rerun()
-
-    _dlg = list(st.session_state.get("mirror_dialogue") or [])
-    if _dlg:
-        st.markdown(render_dialogue_html(_dlg, mirror_name), unsafe_allow_html=True)
-        if st.button("対話をクリア", key="mirror_dlg_clear", use_container_width=True):
-            st.session_state.mirror_dialogue = []
-            st.session_state.mirror_reply_text = None
-            st.session_state.mirror_after_text = None
-            st.rerun()
-
-    st.caption("反応（短押しでも対話に積み上がる）")
-    r1, r2, r3 = st.columns(3)
-    with r1:
-        if st.button("もう硬い…咥えられそう", key="mirror_hard", use_container_width=True):
-            _mirror_pick("hard")
-    with r2:
-        if st.button("フェラしてほしい", key="mirror_want", use_container_width=True):
-            _mirror_pick("want")
-    with r3:
-        if st.button("言えない…でも口が欲しい", key="mirror_silent", use_container_width=True):
-            _mirror_pick("silent")
-
-    st.caption("進捗")
-    p1, p2, p3 = st.columns(3)
-    with p1:
-        if st.button("触りながら口想像してる", key="mirror_start", use_container_width=True):
-            _mirror_pick("start")
-    with p2:
-        if st.button("しごいてる…フェラが欲しい", key="mirror_stroke", use_container_width=True):
-            _mirror_pick("stroke")
-    with p3:
-        if st.button("イキそう…口でイカせて", key="mirror_edge", use_container_width=True):
-            _mirror_set_gauge("cum")
-            _mirror_pick("edge")
-
-    st.caption("乳首責め❤️")
-    n1, n2, n3 = st.columns(3)
-    with n1:
-        if st.button("乳首…摘まんで", key="mirror_nipple", use_container_width=True):
-            _mirror_pick("nipple")
-    with n2:
-        if st.button("乳首舐めてちゅって", key="mirror_nipple_lick", use_container_width=True):
-            _mirror_pick("nipple_lick")
-    with n3:
-        if st.button("乳首＋口で同時に…", key="mirror_nipple_mouth", use_container_width=True):
-            _mirror_set_gauge("near")
-            _mirror_pick("nipple_mouth")
-
-    # --- 同時責めタイムライン（口×乳首並列）---
-    st.markdown("##### 同時責めタイムライン❤️")
-    st.caption("口と乳首、別々に進めて上下どっちが先に落とすか競争よ")
-    mouth_i = int(st.session_state.get("mirror_dual_mouth", 0) or 0)
-    nipple_i = int(st.session_state.get("mirror_dual_nipple", 0) or 0)
-    mouth_i = max(0, min(mouth_i, len(DUAL_MOUTH_STEPS) - 1))
-    nipple_i = max(0, min(nipple_i, len(DUAL_NIPPLE_STEPS) - 1))
-    st.markdown(render_dual_bars_html(mouth_i, nipple_i), unsafe_allow_html=True)
-    dm1, dm2 = st.columns(2)
-    with dm1:
-        if st.button(
-            f"💋 口を進める（{DUAL_MOUTH_STEPS[mouth_i][0]}）",
-            key="dual_mouth_go",
-            use_container_width=True,
-        ):
-            sk = DUAL_MOUTH_STEPS[mouth_i][1]
-            line = dual_mouth_line(sk, mirror_name)
+        with dm2:
+            if st.button(
+                f"💗 乳首を進める（{DUAL_NIPPLE_STEPS[nipple_i][0]}）",
+                key="dual_nipple_go",
+                use_container_width=True,
+            ):
+                sk = DUAL_NIPPLE_STEPS[nipple_i][1]
+                line = dual_nipple_line(sk, mirror_name)
+                _mirror_append_exchange(
+                    mirror_with_voice(line, mirror_voice, mirror_name, heat=mirror_heat),
+                    dual_sync_after(mouth_i, nipple_i, mirror_name),
+                    choice=f"dual_nipple_{sk}",
+                    name=mirror_name,
+                )
+                if nipple_i < len(DUAL_NIPPLE_STEPS) - 1:
+                    st.session_state.mirror_dual_nipple = nipple_i + 1
+                else:
+                    _mirror_set_gauge("near")
+                    st.session_state.mirror_permit = "ask"
+                if mouth_i >= 2 and nipple_i >= 2:
+                    _mirror_set_gauge("near")
+                st.rerun()
+        if st.button("🔥 同時に一段進める", key="dual_both_go", use_container_width=True):
+            mk = DUAL_MOUTH_STEPS[mouth_i][1]
+            nk = DUAL_NIPPLE_STEPS[nipple_i][1]
+            combo = (
+                f"{dual_mouth_line(mk, mirror_name)}"
+                f" ……同時に、{dual_nipple_line(nk, mirror_name)}"
+            )
+            new_m = min(mouth_i + 1, len(DUAL_MOUTH_STEPS) - 1)
+            new_n = min(nipple_i + 1, len(DUAL_NIPPLE_STEPS) - 1)
+            st.session_state.mirror_dual_mouth = new_m
+            st.session_state.mirror_dual_nipple = new_n
             _mirror_append_exchange(
-                mirror_with_voice(line, mirror_voice, mirror_name, heat=mirror_heat),
-                dual_sync_after(mouth_i, nipple_i, mirror_name),
-                choice=f"dual_mouth_{sk}",
+                mirror_with_voice(combo, mirror_voice, mirror_name, heat=mirror_heat),
+                dual_sync_after(new_m, new_n, mirror_name),
+                choice=f"dual_both_{mk}_{nk}",
                 name=mirror_name,
             )
-            if mouth_i < len(DUAL_MOUTH_STEPS) - 1:
-                st.session_state.mirror_dual_mouth = mouth_i + 1
-            else:
+            if new_m >= len(DUAL_MOUTH_STEPS) - 1 and new_n >= len(DUAL_NIPPLE_STEPS) - 1:
                 _mirror_set_gauge("cum")
                 st.session_state.mirror_permit = "ask"
-            if mouth_i >= 2 and nipple_i >= 2:
-                _mirror_set_gauge("near")
-            st.rerun()
-    with dm2:
-        if st.button(
-            f"💗 乳首を進める（{DUAL_NIPPLE_STEPS[nipple_i][0]}）",
-            key="dual_nipple_go",
-            use_container_width=True,
-        ):
-            sk = DUAL_NIPPLE_STEPS[nipple_i][1]
-            line = dual_nipple_line(sk, mirror_name)
-            _mirror_append_exchange(
-                mirror_with_voice(line, mirror_voice, mirror_name, heat=mirror_heat),
-                dual_sync_after(mouth_i, nipple_i, mirror_name),
-                choice=f"dual_nipple_{sk}",
-                name=mirror_name,
-            )
-            if nipple_i < len(DUAL_NIPPLE_STEPS) - 1:
-                st.session_state.mirror_dual_nipple = nipple_i + 1
             else:
                 _mirror_set_gauge("near")
-                st.session_state.mirror_permit = "ask"
-            if mouth_i >= 2 and nipple_i >= 2:
-                _mirror_set_gauge("near")
             st.rerun()
-    if st.button("🔥 同時に一段進める", key="dual_both_go", use_container_width=True):
-        mk = DUAL_MOUTH_STEPS[mouth_i][1]
-        nk = DUAL_NIPPLE_STEPS[nipple_i][1]
-        combo = (
-            f"{dual_mouth_line(mk, mirror_name)}"
-            f" ……同時に、{dual_nipple_line(nk, mirror_name)}"
+
+        # --- 口プレイ手順モード ---
+        st.markdown("##### 口プレイ手順")
+        step_i = int(st.session_state.get("mirror_step", 0) or 0)
+        step_i = max(0, min(step_i, len(MIRROR_STEPS) - 1))
+        dots = "".join(
+            f'<span class="mirror-step-dot {"on" if i <= step_i else ""}"></span>'
+            for i in range(len(MIRROR_STEPS))
         )
-        new_m = min(mouth_i + 1, len(DUAL_MOUTH_STEPS) - 1)
-        new_n = min(nipple_i + 1, len(DUAL_NIPPLE_STEPS) - 1)
-        st.session_state.mirror_dual_mouth = new_m
-        st.session_state.mirror_dual_nipple = new_n
-        _mirror_append_exchange(
-            mirror_with_voice(combo, mirror_voice, mirror_name, heat=mirror_heat),
-            dual_sync_after(new_m, new_n, mirror_name),
-            choice=f"dual_both_{mk}_{nk}",
-            name=mirror_name,
+        step_label, step_key = MIRROR_STEPS[step_i]
+        st.markdown(
+            f"<div style='text-align:center;margin:0.2em 0 0.45em;'>{dots}"
+            f"<div style='color:#ffb6d9;font-size:0.85em;margin-top:0.35em;'>"
+            f"いま：{step_label}</div></div>",
+            unsafe_allow_html=True,
         )
-        if new_m >= len(DUAL_MOUTH_STEPS) - 1 and new_n >= len(DUAL_NIPPLE_STEPS) - 1:
-            _mirror_set_gauge("cum")
-            st.session_state.mirror_permit = "ask"
-        else:
-            _mirror_set_gauge("near")
-        st.rerun()
-
-    # --- 口プレイ手順モード ---
-    st.markdown("##### 口プレイ手順")
-    step_i = int(st.session_state.get("mirror_step", 0) or 0)
-    step_i = max(0, min(step_i, len(MIRROR_STEPS) - 1))
-    dots = "".join(
-        f'<span class="mirror-step-dot {"on" if i <= step_i else ""}"></span>'
-        for i in range(len(MIRROR_STEPS))
-    )
-    step_label, step_key = MIRROR_STEPS[step_i]
-    st.markdown(
-        f"<div style='text-align:center;margin:0.2em 0 0.45em;'>{dots}"
-        f"<div style='color:#ffb6d9;font-size:0.85em;margin-top:0.35em;'>"
-        f"いま：{step_label}</div></div>",
-        unsafe_allow_html=True,
-    )
-    s_prev, s_now, s_next = st.columns(3)
-    with s_prev:
-        if st.button("← 戻す", key="mirror_step_back", use_container_width=True, disabled=step_i <= 0):
-            st.session_state.mirror_step = step_i - 1
-            sk = MIRROR_STEPS[st.session_state.mirror_step][1]
-            _mirror_append_exchange(
-                mirror_with_voice(
-                    mirror_step_lines(sk, mirror_name, mirror_tags, mirror_loss_n, mirror_note),
-                    mirror_voice,
-                    mirror_name,
-                    heat=mirror_heat,
-                ),
-                mirror_step_after(sk, mirror_name),
-                choice=sk,
-                name=mirror_name,
-            )
-            st.session_state.mirror_permit = None
-            st.rerun()
-    with s_now:
-        if st.button("この手順で囁く", key="mirror_step_say", use_container_width=True):
-            _mirror_append_exchange(
-                mirror_with_voice(
-                    mirror_step_lines(step_key, mirror_name, mirror_tags, mirror_loss_n, mirror_note),
-                    mirror_voice,
-                    mirror_name,
-                    heat=mirror_heat,
-                ),
-                mirror_step_after(step_key, mirror_name),
-                choice=step_key,
-                name=mirror_name,
-            )
-            if step_key == "finish" or st.session_state.get("mirror_gauge") == "cum":
-                st.session_state.mirror_permit = "ask"
-            st.rerun()
-    with s_next:
-        if st.button(
-            "次へ →" if step_i < len(MIRROR_STEPS) - 1 else "仕上げへ",
-            key="mirror_step_next",
-            use_container_width=True,
-        ):
-            if step_i < len(MIRROR_STEPS) - 1:
-                st.session_state.mirror_step = step_i + 1
-            sk = MIRROR_STEPS[st.session_state.mirror_step][1]
-            _mirror_append_exchange(
-                mirror_with_voice(
-                    mirror_step_lines(sk, mirror_name, mirror_tags, mirror_loss_n, mirror_note),
-                    mirror_voice,
-                    mirror_name,
-                    heat=mirror_heat,
-                ),
-                mirror_step_after(sk, mirror_name),
-                choice=sk,
-                name=mirror_name,
-            )
-            if sk == "finish":
-                _mirror_set_gauge("cum")
-                st.session_state.mirror_permit = "ask"
-            elif st.session_state.mirror_step >= 2 and st.session_state.get("mirror_gauge") == "touch":
-                _mirror_set_gauge("near")
-            st.rerun()
-
-    st.markdown("##### 決め技")
-    st.caption("どれでイかせてほしいか、選んでね")
-    finisher_label = st.radio(
-        "決め技を選ぶ",
-        _MIRROR_FINISHER_LABELS,
-        key="mirror_finisher_radio",
-        label_visibility="collapsed",
-    )
-    if st.button("💋 この決め技でイかせて", key="mirror_finisher_go", use_container_width=True):
-        st.session_state.mirror_step = len(MIRROR_STEPS) - 1
-        _mirror_pick(_MIRROR_FINISHER_KEY.get(finisher_label, "kiss"))
-
-    c_shuf, c_more = st.columns(2)
-    with c_shuf:
-        if st.button("🔀 ランダムで別の子", key="mirror_shuffle", use_container_width=True):
-            others = [v for v in (_mirror_with_img or _mirror_pool) if v.get("name") != mirror_name]
-            if others:
-                nxt = random.choice(others)
-                _mirror_switch_to(nxt.get("name", ""), _mirror_with_img or _mirror_pool)
+        s_prev, s_now, s_next = st.columns(3)
+        with s_prev:
+            if st.button("← 戻す", key="mirror_step_back", use_container_width=True, disabled=step_i <= 0):
+                st.session_state.mirror_step = step_i - 1
+                sk = MIRROR_STEPS[st.session_state.mirror_step][1]
+                _mirror_append_exchange(
+                    mirror_with_voice(
+                        mirror_step_lines(sk, mirror_name, mirror_tags, mirror_loss_n, mirror_note),
+                        mirror_voice,
+                        mirror_name,
+                        heat=mirror_heat,
+                    ),
+                    mirror_step_after(sk, mirror_name),
+                    choice=sk,
+                    name=mirror_name,
+                )
+                st.session_state.mirror_permit = None
                 st.rerun()
-    with c_more:
-        if st.button("💋 もっと口でイかせに来る", key="mirror_more", use_container_width=True):
-            finishers = ("kiss", "glans", "mouth", "nipple_mouth", "nipple")
-            choice = st.session_state.get("mirror_choice") or "kiss"
-            choice = {"touch": "want"}.get(choice, choice)
-            if choice not in finishers and random.random() < 0.55:
-                choice = random.choice(finishers)
-            elif choice not in finishers + ("edge", "nipple_lick") and random.random() < 0.35:
-                choice = "edge"
-            elif choice in finishers and random.random() < 0.4:
-                choice = random.choice(finishers)
-            _mirror_pick(choice)
+        with s_now:
+            if st.button("この手順で囁く", key="mirror_step_say", use_container_width=True):
+                _mirror_append_exchange(
+                    mirror_with_voice(
+                        mirror_step_lines(step_key, mirror_name, mirror_tags, mirror_loss_n, mirror_note),
+                        mirror_voice,
+                        mirror_name,
+                        heat=mirror_heat,
+                    ),
+                    mirror_step_after(step_key, mirror_name),
+                    choice=step_key,
+                    name=mirror_name,
+                )
+                if step_key == "finish" or st.session_state.get("mirror_gauge") == "cum":
+                    st.session_state.mirror_permit = "ask"
+                st.rerun()
+        with s_next:
+            if st.button(
+                "次へ →" if step_i < len(MIRROR_STEPS) - 1 else "仕上げへ",
+                key="mirror_step_next",
+                use_container_width=True,
+            ):
+                if step_i < len(MIRROR_STEPS) - 1:
+                    st.session_state.mirror_step = step_i + 1
+                sk = MIRROR_STEPS[st.session_state.mirror_step][1]
+                _mirror_append_exchange(
+                    mirror_with_voice(
+                        mirror_step_lines(sk, mirror_name, mirror_tags, mirror_loss_n, mirror_note),
+                        mirror_voice,
+                        mirror_name,
+                        heat=mirror_heat,
+                    ),
+                    mirror_step_after(sk, mirror_name),
+                    choice=sk,
+                    name=mirror_name,
+                )
+                if sk == "finish":
+                    _mirror_set_gauge("cum")
+                    st.session_state.mirror_permit = "ask"
+                elif st.session_state.mirror_step >= 2 and st.session_state.get("mirror_gauge") == "touch":
+                    _mirror_set_gauge("near")
+                st.rerun()
 
-    # 最新の一往復は上部の敗北対話ログに積み上がる（ここはガイドのみ）
-    if st.session_state.get("mirror_reply_text") and not st.session_state.get("mirror_dialogue"):
-        after = st.session_state.get("mirror_after_text") or ""
-        st.markdown(f"""
+        st.markdown("##### 決め技")
+        st.caption("どれでイかせてほしいか、選んでね")
+        finisher_label = st.radio(
+            "決め技を選ぶ",
+            _MIRROR_FINISHER_LABELS,
+            key="mirror_finisher_radio",
+            label_visibility="collapsed",
+        )
+        if st.button("💋 この決め技でイかせて", key="mirror_finisher_go", use_container_width=True):
+            st.session_state.mirror_step = len(MIRROR_STEPS) - 1
+            _mirror_pick(_MIRROR_FINISHER_KEY.get(finisher_label, "kiss"))
+
+        c_shuf, c_more = st.columns(2)
+        with c_shuf:
+            if st.button("🔀 ランダムで別の子", key="mirror_shuffle", use_container_width=True):
+                others = [v for v in (_mirror_with_img or _mirror_pool) if v.get("name") != mirror_name]
+                if others:
+                    nxt = random.choice(others)
+                    _mirror_switch_to(nxt.get("name", ""), _mirror_with_img or _mirror_pool)
+                    st.rerun()
+        with c_more:
+            if st.button("💋 もっと口でイかせに来る", key="mirror_more", use_container_width=True):
+                finishers = ("kiss", "glans", "mouth", "nipple_mouth", "nipple")
+                choice = st.session_state.get("mirror_choice") or "kiss"
+                choice = {"touch": "want"}.get(choice, choice)
+                if choice not in finishers and random.random() < 0.55:
+                    choice = random.choice(finishers)
+                elif choice not in finishers + ("edge", "nipple_lick") and random.random() < 0.35:
+                    choice = "edge"
+                elif choice in finishers and random.random() < 0.4:
+                    choice = random.choice(finishers)
+                _mirror_pick(choice)
+
+        # 最新の一往復は上部の敗北対話ログに積み上がる（ここはガイドのみ）
+        if st.session_state.get("mirror_reply_text") and not st.session_state.get("mirror_dialogue"):
+            after = st.session_state.get("mirror_after_text") or ""
+            st.markdown(f"""
 <div style="max-width:520px;margin:0.6em auto 0.4em;
   background:linear-gradient(160deg,rgba(194,24,91,0.22),rgba(40,0,25,0.55));
   border:1px solid #ff4081;border-radius:14px;padding:1em;text-align:left;">
@@ -2844,50 +2853,50 @@ if _mirror_with_img or _mirror_pool:
 </div>
 """, unsafe_allow_html=True)
 
-    # --- イく直前ループ ---
-    st.markdown("##### イく直前ループ")
-    edge_n = int(st.session_state.get("mirror_edge_loop", 0) or 0)
-    st.caption(f"許可なしでふちを積み上げるよ（いま {edge_n}/5）")
-    if st.button(
-        "🔥 ふちでもう一度…まだ出させない",
-        key="mirror_edge_loop_btn",
-        use_container_width=True,
-    ):
-        edge_n = min(5, edge_n + 1)
-        st.session_state.mirror_edge_loop = edge_n
-        _mirror_set_gauge("near" if edge_n < 5 else "cum")
-        main, after = mirror_edge_loop_lines(mirror_name, edge_n, mirror_tags, mirror_loss_n, mirror_note)
-        _mirror_append_exchange(
-            mirror_with_voice(main, mirror_voice, mirror_name, heat=mirror_heat),
-            after,
-            choice=f"edge_loop_{edge_n}",
-            name=mirror_name,
-        )
-        st.session_state.mirror_permit = "ask" if edge_n >= 3 else "denied"
-        st.rerun()
+        # --- イく直前ループ ---
+        st.markdown("##### イく直前ループ")
+        edge_n = int(st.session_state.get("mirror_edge_loop", 0) or 0)
+        st.caption(f"許可なしでふちを積み上げるよ（いま {edge_n}/5）")
+        if st.button(
+            "🔥 ふちでもう一度…まだ出させない",
+            key="mirror_edge_loop_btn",
+            use_container_width=True,
+        ):
+            edge_n = min(5, edge_n + 1)
+            st.session_state.mirror_edge_loop = edge_n
+            _mirror_set_gauge("near" if edge_n < 5 else "cum")
+            main, after = mirror_edge_loop_lines(mirror_name, edge_n, mirror_tags, mirror_loss_n, mirror_note)
+            _mirror_append_exchange(
+                mirror_with_voice(main, mirror_voice, mirror_name, heat=mirror_heat),
+                after,
+                choice=f"edge_loop_{edge_n}",
+                name=mirror_name,
+            )
+            st.session_state.mirror_permit = "ask" if edge_n >= 3 else "denied"
+            st.rerun()
 
-    # --- 出していい？許可制（3段階）---
-    show_permit = (
-        st.session_state.get("mirror_permit") in ("ask", "denied", "mouth_ok", "granted")
-        or st.session_state.get("mirror_gauge") == "cum"
-        or st.session_state.get("mirror_choice") in _MIRROR_FINISH_KEYS
-        or str(st.session_state.get("mirror_choice") or "").startswith("edge_loop_")
-        or str(st.session_state.get("mirror_choice") or "").startswith("dlg_")
-        or dialogue_turn_count(st.session_state.get("mirror_dialogue") or []) >= 5
-        or int(st.session_state.get("mirror_step", 0) or 0) >= len(MIRROR_STEPS) - 1
-    )
-    permit_stage = st.session_state.get("mirror_permit") or "ask"
-    if show_permit and permit_stage != "granted":
-        if permit_stage not in ("ask", "denied", "mouth_ok", "granted"):
-            st.session_state.mirror_permit = "ask"
-            permit_stage = "ask"
-        title = "出していい？" if permit_stage != "mouth_ok" else "口だけ許可中"
-        hint = (
-            f"「{mirror_name}の口でイきたいなら、許可を段階で求めなさい。まだだめ / 口だけ / 出していい」"
-            if permit_stage != "mouth_ok"
-            else f"「口は使っていいわ。でも射精はまだ。……出していい許可、求める？」"
+        # --- 出していい？許可制（3段階）---
+        show_permit = (
+            st.session_state.get("mirror_permit") in ("ask", "denied", "mouth_ok", "granted")
+            or st.session_state.get("mirror_gauge") == "cum"
+            or st.session_state.get("mirror_choice") in _MIRROR_FINISH_KEYS
+            or str(st.session_state.get("mirror_choice") or "").startswith("edge_loop_")
+            or str(st.session_state.get("mirror_choice") or "").startswith("dlg_")
+            or dialogue_turn_count(st.session_state.get("mirror_dialogue") or []) >= 5
+            or int(st.session_state.get("mirror_step", 0) or 0) >= len(MIRROR_STEPS) - 1
         )
-        st.markdown(f"""
+        permit_stage = st.session_state.get("mirror_permit") or "ask"
+        if show_permit and permit_stage != "granted":
+            if permit_stage not in ("ask", "denied", "mouth_ok", "granted"):
+                st.session_state.mirror_permit = "ask"
+                permit_stage = "ask"
+            title = "出していい？" if permit_stage != "mouth_ok" else "口だけ許可中"
+            hint = (
+                f"「{mirror_name}の口でイきたいなら、許可を段階で求めなさい。まだだめ / 口だけ / 出していい」"
+                if permit_stage != "mouth_ok"
+                else f"「口は使っていいわ。でも射精はまだ。……出していい許可、求める？」"
+            )
+            st.markdown(f"""
 <div class="mirror-permit-delay" style="max-width:520px;margin:0.5em auto;padding:0.85em 1em;
   border:1px dashed #ff80ab;border-radius:12px;text-align:center;
   background:rgba(80,0,40,0.35);">
@@ -2895,86 +2904,86 @@ if _mirror_with_img or _mirror_pool:
   <div style="color:#ffb6d9;font-style:italic;font-size:0.95em;margin-top:0.35em;">{hint}</div>
 </div>
 """, unsafe_allow_html=True)
-        if permit_stage == "mouth_ok":
-            m1, m2 = st.columns(2)
-            with m1:
-                if st.button("まだだめ…口も止めて", key="mirror_deny", use_container_width=True):
-                    st.session_state.mirror_permit = "denied"
-                    st.session_state.mirror_permit_line = mirror_with_voice(
-                        mirror_permit_lines(mirror_name, "deny"), mirror_voice, mirror_name
-                    )
-                    _mirror_set_gauge("near")
-                    _mirror_append_exchange(
-                        st.session_state.mirror_permit_line,
-                        f"口も一旦止めるわ。{mirror_name}のキスだけで、またふちまで戻しなさい。",
-                        choice="denied",
-                        name=mirror_name,
-                    )
-                    st.rerun()
-            with m2:
-                if st.button("出していいわ…イけ", key="mirror_allow", use_container_width=True):
-                    st.session_state.mirror_permit = "granted"
-                    st.session_state.mirror_permit_line = mirror_with_voice(
-                        mirror_permit_lines(mirror_name, "grant"), mirror_voice, mirror_name
-                    )
-                    _mirror_set_gauge("cum")
-                    _mirror_append_exchange(
-                        st.session_state.mirror_permit_line,
-                        f"射精の許可、出したわ。口に負けて出したら記録しなさい。余韻も続くわよ。",
-                        choice="granted",
-                        name=mirror_name,
-                    )
-                    st.rerun()
-        else:
-            d1, d2, d3 = st.columns(3)
-            with d1:
-                if st.button("まだだめ", key="mirror_deny", use_container_width=True):
-                    st.session_state.mirror_permit = "denied"
-                    st.session_state.mirror_permit_line = mirror_with_voice(
-                        mirror_permit_lines(mirror_name, "deny"), mirror_voice, mirror_name
-                    )
-                    _mirror_set_gauge("near")
-                    _mirror_append_exchange(
-                        st.session_state.mirror_permit_line,
-                        f"許可、まだないわ。{mirror_name}のキスと浅いフェラで、ふちのまま溶かされなさい。",
-                        choice="denied",
-                        name=mirror_name,
-                    )
-                    st.rerun()
-            with d2:
-                if st.button("口だけ…いいわ", key="mirror_mouth_ok", use_container_width=True):
-                    st.session_state.mirror_permit = "mouth_ok"
-                    st.session_state.mirror_permit_line = mirror_with_voice(
-                        mirror_permit_lines(mirror_name, "mouth"), mirror_voice, mirror_name
-                    )
-                    _mirror_set_gauge("near")
-                    _mirror_append_exchange(
-                        st.session_state.mirror_permit_line,
-                        (
-                            f"口だけ許可。咥えて、キスして……でもまだ出さない。"
-                            f"射精の許可は、そのあとね。"
-                        ),
-                        choice="mouth_ok",
-                        name=mirror_name,
-                    )
-                    st.rerun()
-            with d3:
-                if st.button("出していい…イけ", key="mirror_allow", use_container_width=True):
-                    st.session_state.mirror_permit = "granted"
-                    st.session_state.mirror_permit_line = mirror_with_voice(
-                        mirror_permit_lines(mirror_name, "grant"), mirror_voice, mirror_name
-                    )
-                    _mirror_set_gauge("cum")
-                    _mirror_append_exchange(
-                        st.session_state.mirror_permit_line,
-                        f"許可出たわ。口に負けて出したら、下のボタンで情けなく記録しなさい。",
-                        choice="granted",
-                        name=mirror_name,
-                    )
-                    st.rerun()
+            if permit_stage == "mouth_ok":
+                m1, m2 = st.columns(2)
+                with m1:
+                    if st.button("まだだめ…口も止めて", key="mirror_deny", use_container_width=True):
+                        st.session_state.mirror_permit = "denied"
+                        st.session_state.mirror_permit_line = mirror_with_voice(
+                            mirror_permit_lines(mirror_name, "deny"), mirror_voice, mirror_name
+                        )
+                        _mirror_set_gauge("near")
+                        _mirror_append_exchange(
+                            st.session_state.mirror_permit_line,
+                            f"口も一旦止めるわ。{mirror_name}のキスだけで、またふちまで戻しなさい。",
+                            choice="denied",
+                            name=mirror_name,
+                        )
+                        st.rerun()
+                with m2:
+                    if st.button("出していいわ…イけ", key="mirror_allow", use_container_width=True):
+                        st.session_state.mirror_permit = "granted"
+                        st.session_state.mirror_permit_line = mirror_with_voice(
+                            mirror_permit_lines(mirror_name, "grant"), mirror_voice, mirror_name
+                        )
+                        _mirror_set_gauge("cum")
+                        _mirror_append_exchange(
+                            st.session_state.mirror_permit_line,
+                            f"射精の許可、出したわ。口に負けて出したら記録しなさい。余韻も続くわよ。",
+                            choice="granted",
+                            name=mirror_name,
+                        )
+                        st.rerun()
+            else:
+                d1, d2, d3 = st.columns(3)
+                with d1:
+                    if st.button("まだだめ", key="mirror_deny", use_container_width=True):
+                        st.session_state.mirror_permit = "denied"
+                        st.session_state.mirror_permit_line = mirror_with_voice(
+                            mirror_permit_lines(mirror_name, "deny"), mirror_voice, mirror_name
+                        )
+                        _mirror_set_gauge("near")
+                        _mirror_append_exchange(
+                            st.session_state.mirror_permit_line,
+                            f"許可、まだないわ。{mirror_name}のキスと浅いフェラで、ふちのまま溶かされなさい。",
+                            choice="denied",
+                            name=mirror_name,
+                        )
+                        st.rerun()
+                with d2:
+                    if st.button("口だけ…いいわ", key="mirror_mouth_ok", use_container_width=True):
+                        st.session_state.mirror_permit = "mouth_ok"
+                        st.session_state.mirror_permit_line = mirror_with_voice(
+                            mirror_permit_lines(mirror_name, "mouth"), mirror_voice, mirror_name
+                        )
+                        _mirror_set_gauge("near")
+                        _mirror_append_exchange(
+                            st.session_state.mirror_permit_line,
+                            (
+                                f"口だけ許可。咥えて、キスして……でもまだ出さない。"
+                                f"射精の許可は、そのあとね。"
+                            ),
+                            choice="mouth_ok",
+                            name=mirror_name,
+                        )
+                        st.rerun()
+                with d3:
+                    if st.button("出していい…イけ", key="mirror_allow", use_container_width=True):
+                        st.session_state.mirror_permit = "granted"
+                        st.session_state.mirror_permit_line = mirror_with_voice(
+                            mirror_permit_lines(mirror_name, "grant"), mirror_voice, mirror_name
+                        )
+                        _mirror_set_gauge("cum")
+                        _mirror_append_exchange(
+                            st.session_state.mirror_permit_line,
+                            f"許可出たわ。口に負けて出したら、下のボタンで情けなく記録しなさい。",
+                            choice="granted",
+                            name=mirror_name,
+                        )
+                        st.rerun()
 
-    if st.session_state.get("mirror_permit") == "granted":
-        st.markdown(f"""
+        if st.session_state.get("mirror_permit") == "granted":
+            st.markdown(f"""
 <div style="max-width:520px;margin:0.55em auto;padding:0.9em;text-align:center;
   background:linear-gradient(160deg,rgba(255,64,129,0.28),rgba(40,0,25,0.6));
   border:1px solid #ff80ab;border-radius:14px;">
@@ -2984,62 +2993,62 @@ if _mirror_with_img or _mirror_pool:
   </div>
 </div>
 """, unsafe_allow_html=True)
-        if month_filter is not None:
-            if st.button(
-                f"💋 {mirror_name}に敗北射精する",
-                key="mirror_defeat_btn",
-                use_container_width=True,
-            ):
-                _mirror_record_defeat(mirror_name)
-                st.rerun()
-        else:
-            st.caption("月を選ぶと、許可後にここから敗北射精を記録できるわ")
+            if month_filter is not None:
+                if st.button(
+                    f"💋 {mirror_name}に敗北射精する",
+                    key="mirror_defeat_btn",
+                    use_container_width=True,
+                ):
+                    _mirror_record_defeat(mirror_name)
+                    st.rerun()
+            else:
+                st.caption("月を選ぶと、許可後にここから敗北射精を記録できるわ")
 
-else:
-    st.markdown("<h3 style='text-align:center'>🪞 鏡チェック</h3>", unsafe_allow_html=True)
-    st.caption("弱点（オナペ）を登録すると、ここで選べるわよ。")
+    else:
+        st.markdown("<h3 style='text-align:center'>🪞 鏡チェック</h3>", unsafe_allow_html=True)
+        st.caption("弱点（オナペ）を登録すると、ここで選べるわよ。")
 
-# === TRIAL TEASE START ===
-if trial_tease:
-    tease_items = [v for v in data["items"].values() if v.get("img")]
-    if not tease_items:
-        tease_items = list(data["items"].values())
+    # === TRIAL TEASE START ===
+    if trial_tease:
+        tease_items = [v for v in data["items"].values() if v.get("img")]
+        if not tease_items:
+            tease_items = list(data["items"].values())
 
-    # 0) 今日まだ負けてない日のバナー
-    if clean_day:
-        st.markdown(
-            "<div style='text-align:center;background:rgba(194,24,91,0.18);"
-            "border:1px solid #ff4081;border-radius:12px;padding:0.7em;margin-bottom:0.9em;'>"
-            "<div style='color:#ff80ab;font-size:0.78em;letter-spacing:0.08em;'>🕊 今日はまだ負けてない</div>"
-            "<div style='color:#ffb6d9;font-style:italic;font-size:0.95em;'>"
-            "「我慢の日？……じゃあ、せめて見ていきなさい。記録は後でいいわ」"
-            "</div></div>",
-            unsafe_allow_html=True,
-        )
-    elif is_night:
-        st.markdown(
-            "<div style='text-align:center;background:rgba(80,0,40,0.35);"
-            "border:1px solid #c2185b;border-radius:12px;padding:0.55em;margin-bottom:0.9em;"
-            "color:#ffb6d9;font-style:italic;'>"
-            "🌙 夜の甘マゾ時間……見るだけで十分疼くわよ"
-            "</div>",
-            unsafe_allow_html=True,
-        )
+        # 0) 今日まだ負けてない日のバナー
+        if clean_day:
+            st.markdown(
+                "<div style='text-align:center;background:rgba(194,24,91,0.18);"
+                "border:1px solid #ff4081;border-radius:12px;padding:0.7em;margin-bottom:0.9em;'>"
+                "<div style='color:#ff80ab;font-size:0.78em;letter-spacing:0.08em;'>🕊 今日はまだ負けてない</div>"
+                "<div style='color:#ffb6d9;font-style:italic;font-size:0.95em;'>"
+                "「我慢の日？……じゃあ、せめて見ていきなさい。記録は後でいいわ」"
+                "</div></div>",
+                unsafe_allow_html=True,
+            )
+        elif is_night:
+            st.markdown(
+                "<div style='text-align:center;background:rgba(80,0,40,0.35);"
+                "border:1px solid #c2185b;border-radius:12px;padding:0.55em;margin-bottom:0.9em;"
+                "color:#ffb6d9;font-style:italic;'>"
+                "🌙 夜の甘マゾ時間……見るだけで十分疼くわよ"
+                "</div>",
+                unsafe_allow_html=True,
+            )
 
-    # 1) 壁ドン起動
-    if tease_items and not st.session_state.get("tease_wall_dismissed"):
-        if "tease_wall_name" not in st.session_state:
-            pick = random.choice(tease_items)
-            st.session_state.tease_wall_name = pick.get("name", "")
-            st.session_state.tease_wall_img = pick.get("img", "")
-        wall_name = st.session_state.tease_wall_name
-        wall_img = img_to_html(
-            st.session_state.tease_wall_img,
-            style="width:100%;max-height:320px;object-fit:cover;border-radius:12px;",
-        )
-        wall_line = tease_wall_lines(wall_name, ab_days, night=is_night, clean_day=clean_day)
-        night_tag = "🌙 夜の壁ドン" if is_night else "💋 ただ見に来ただけ？"
-        st.markdown(f"""
+        # 1) 壁ドン起動
+        if tease_items and not st.session_state.get("tease_wall_dismissed"):
+            if "tease_wall_name" not in st.session_state:
+                pick = random.choice(tease_items)
+                st.session_state.tease_wall_name = pick.get("name", "")
+                st.session_state.tease_wall_img = pick.get("img", "")
+            wall_name = st.session_state.tease_wall_name
+            wall_img = img_to_html(
+                st.session_state.tease_wall_img,
+                style="width:100%;max-height:320px;object-fit:cover;border-radius:12px;",
+            )
+            wall_line = tease_wall_lines(wall_name, ab_days, night=is_night, clean_day=clean_day)
+            night_tag = "🌙 夜の壁ドン" if is_night else "💋 ただ見に来ただけ？"
+            st.markdown(f"""
 <div class="tease-wall">
   <div class="tease-badge">{night_tag}</div>
   {wall_img}
@@ -3048,26 +3057,26 @@ if trial_tease:
   <div style="color:#804060;font-size:0.78em;margin-top:0.4em;">カウントしなくていいわ。まず見てなさい。</div>
 </div>
 """, unsafe_allow_html=True)
-        c1, c2 = st.columns(2)
-        with c1:
-            if st.button("👀 もっと見る", key="tease_keep", use_container_width=True):
-                st.session_state.tease_wall_dismissed = True
-                st.session_state.tease_focus = "gallery"
-                st.rerun()
-        with c2:
-            if st.button("閉じる（記録へ）", key="tease_close", use_container_width=True):
-                st.session_state.tease_wall_dismissed = True
-                st.rerun()
+            c1, c2 = st.columns(2)
+            with c1:
+                if st.button("👀 もっと見る", key="tease_keep", use_container_width=True):
+                    st.session_state.tease_wall_dismissed = True
+                    st.session_state.tease_focus = "gallery"
+                    st.rerun()
+            with c2:
+                if st.button("閉じる（記録へ）", key="tease_close", use_container_width=True):
+                    st.session_state.tease_wall_dismissed = True
+                    st.rerun()
 
-    # 3) 次に負ける相手 断言
-    pred = tease_predict_next(data.get("history", []), tease_items or list(data["items"].values()), hour)
-    if pred:
-        p_name, p_item, p_line = pred
-        p_img = img_to_html(
-            p_item.get("img", ""),
-            style="width:100%;max-height:240px;object-fit:cover;border-radius:12px;",
-        )
-        st.markdown(f"""
+        # 3) 次に負ける相手 断言
+        pred = tease_predict_next(data.get("history", []), tease_items or list(data["items"].values()), hour)
+        if pred:
+            p_name, p_item, p_line = pred
+            p_img = img_to_html(
+                p_item.get("img", ""),
+                style="width:100%;max-height:240px;object-fit:cover;border-radius:12px;",
+            )
+            st.markdown(f"""
 <div class="ero-card" style="border:1px solid #ff4081;max-width:480px;margin:0 auto 1.2em;">
   <div style="color:#ff80ab;font-size:0.8em;letter-spacing:0.1em;">🔮 次に負ける相手</div>
   {p_img}
@@ -3076,21 +3085,21 @@ if trial_tease:
 </div>
 """, unsafe_allow_html=True)
 
-    # 4) 観賞スライドショー（大きく1枚＋次へ）
-    if tease_items:
-        st.markdown("<h3 style='text-align:center'>🎞 観賞スライド</h3>", unsafe_allow_html=True)
-        st.caption("手を動かさなくていいわ。顔だけ、ゆっくり見てなさい。")
-        if "tease_slide_idx" not in st.session_state:
-            st.session_state.tease_slide_idx = random.randrange(len(tease_items))
-        s_idx = st.session_state.tease_slide_idx % len(tease_items)
-        s_item = tease_items[s_idx]
-        s_name = s_item.get("name", "")
-        s_img = img_to_html(
-            s_item.get("img", ""),
-            style="width:100%;max-height:360px;object-fit:cover;border-radius:14px;",
-        )
-        s_line = tease_gallery_whisper(s_name, night=is_night)
-        st.markdown(f"""
+        # 4) 観賞スライドショー（大きく1枚＋次へ）
+        if tease_items:
+            st.markdown("<h3 style='text-align:center'>🎞 観賞スライド</h3>", unsafe_allow_html=True)
+            st.caption("手を動かさなくていいわ。顔だけ、ゆっくり見てなさい。")
+            if "tease_slide_idx" not in st.session_state:
+                st.session_state.tease_slide_idx = random.randrange(len(tease_items))
+            s_idx = st.session_state.tease_slide_idx % len(tease_items)
+            s_item = tease_items[s_idx]
+            s_name = s_item.get("name", "")
+            s_img = img_to_html(
+                s_item.get("img", ""),
+                style="width:100%;max-height:360px;object-fit:cover;border-radius:14px;",
+            )
+            s_line = tease_gallery_whisper(s_name, night=is_night)
+            st.markdown(f"""
 <div class="tease-wall" style="max-width:520px;">
   <div class="tease-badge">👀 {s_idx + 1} / {len(tease_items)}</div>
   {s_img}
@@ -3098,71 +3107,71 @@ if trial_tease:
   <div class="tease-line">「{s_line}」</div>
 </div>
 """, unsafe_allow_html=True)
-        sc1, sc2 = st.columns(2)
-        with sc1:
-            if st.button("⏭ 次の顔", key="tease_slide_next", use_container_width=True):
-                st.session_state.tease_slide_idx = (s_idx + 1) % len(tease_items)
-                st.rerun()
-        with sc2:
-            if st.button("🔀 ランダム", key="tease_slide_rand", use_container_width=True):
-                st.session_state.tease_slide_idx = random.randrange(len(tease_items))
-                st.rerun()
+            sc1, sc2 = st.columns(2)
+            with sc1:
+                if st.button("⏭ 次の顔", key="tease_slide_next", use_container_width=True):
+                    st.session_state.tease_slide_idx = (s_idx + 1) % len(tease_items)
+                    st.rerun()
+            with sc2:
+                if st.button("🔀 ランダム", key="tease_slide_rand", use_container_width=True):
+                    st.session_state.tease_slide_idx = random.randrange(len(tease_items))
+                    st.rerun()
 
-    # 5) 観賞グリッド
-    if tease_items:
-        st.markdown("<h3 style='text-align:center'>👀 観賞ギャラリー</h3>", unsafe_allow_html=True)
-        if st.button("🔀 別の顔を並べる", key="tease_gallery_shuffle"):
-            st.session_state.tease_gallery_seed = random.randint(0, 10**9)
-            st.rerun()
-        g_seed = st.session_state.get("tease_gallery_seed", int(hashlib.md5(today_str.encode()).hexdigest(), 16))
-        g_rng = random.Random(g_seed)
-        gallery = tease_items[:]
-        g_rng.shuffle(gallery)
-        gallery = gallery[:6]
-        cards = ""
-        for it in gallery:
-            n = it.get("name", "")
-            thumb = img_to_html(
-                it.get("img", ""),
-                style="width:100%;height:120px;object-fit:cover;display:block;",
-                face_detect=True,
-            )
-            whisper = tease_gallery_whisper(n, night=is_night)
-            cards += (
-                f"<div class='tease-gallery-item'>"
-                f"{thumb}"
-                f"<div class='name'>🌸 {n}</div>"
-                f"<div style='color:#ffb6d9;font-style:italic;font-size:0.7em;padding:0 0.4em 0.5em;'>"
-                f"「{whisper}」</div></div>"
-            )
-        st.markdown(f"<div class='tease-gallery-grid'>{cards}</div>", unsafe_allow_html=True)
-        st.markdown("<br>", unsafe_allow_html=True)
+        # 5) 観賞グリッド
+        if tease_items:
+            st.markdown("<h3 style='text-align:center'>👀 観賞ギャラリー</h3>", unsafe_allow_html=True)
+            if st.button("🔀 別の顔を並べる", key="tease_gallery_shuffle"):
+                st.session_state.tease_gallery_seed = random.randint(0, 10**9)
+                st.rerun()
+            g_seed = st.session_state.get("tease_gallery_seed", int(hashlib.md5(today_str.encode()).hexdigest(), 16))
+            g_rng = random.Random(g_seed)
+            gallery = tease_items[:]
+            g_rng.shuffle(gallery)
+            gallery = gallery[:6]
+            cards = ""
+            for it in gallery:
+                n = it.get("name", "")
+                thumb = img_to_html(
+                    it.get("img", ""),
+                    style="width:100%;height:120px;object-fit:cover;display:block;",
+                    face_detect=True,
+                )
+                whisper = tease_gallery_whisper(n, night=is_night)
+                cards += (
+                    f"<div class='tease-gallery-item'>"
+                    f"{thumb}"
+                    f"<div class='name'>🌸 {n}</div>"
+                    f"<div style='color:#ffb6d9;font-style:italic;font-size:0.7em;padding:0 0.4em 0.5em;'>"
+                    f"「{whisper}」</div></div>"
+                )
+            st.markdown(f"<div class='tease-gallery-grid'>{cards}</div>", unsafe_allow_html=True)
+            st.markdown("<br>", unsafe_allow_html=True)
 
-    # 6) 思い出再生
-    hist_with_img = []
-    for h in reversed(data.get("history", [])):
-        item = next((v for v in data["items"].values() if v["name"] == h["name"]), None)
-        if item and item.get("img"):
-            hist_with_img.append((h, item))
-            if len(hist_with_img) >= 30:
-                break
-    if hist_with_img:
-        if st.button("📖 思い出を再生", key="tease_memory_btn", use_container_width=True):
-            st.session_state.tease_memory = random.choice(hist_with_img)
-        mem = st.session_state.get("tease_memory")
-        if mem:
-            h, item = mem
-            try:
-                dt = datetime.strptime(h["time"], "%Y-%m-%d %H:%M:%S")
-                when_lbl = f"{dt.month}月{dt.day}日"
-            except Exception:
-                when_lbl = h["time"][:10]
-            mem_img = img_to_html(
-                item.get("img", ""),
-                style="width:100%;max-height:260px;object-fit:cover;border-radius:12px;",
-            )
-            mem_line = tease_memory_line(h["name"], when_lbl)
-            st.markdown(f"""
+        # 6) 思い出再生
+        hist_with_img = []
+        for h in reversed(data.get("history", [])):
+            item = next((v for v in data["items"].values() if v["name"] == h["name"]), None)
+            if item and item.get("img"):
+                hist_with_img.append((h, item))
+                if len(hist_with_img) >= 30:
+                    break
+        if hist_with_img:
+            if st.button("📖 思い出を再生", key="tease_memory_btn", use_container_width=True):
+                st.session_state.tease_memory = random.choice(hist_with_img)
+            mem = st.session_state.get("tease_memory")
+            if mem:
+                h, item = mem
+                try:
+                    dt = datetime.strptime(h["time"], "%Y-%m-%d %H:%M:%S")
+                    when_lbl = f"{dt.month}月{dt.day}日"
+                except Exception:
+                    when_lbl = h["time"][:10]
+                mem_img = img_to_html(
+                    item.get("img", ""),
+                    style="width:100%;max-height:260px;object-fit:cover;border-radius:12px;",
+                )
+                mem_line = tease_memory_line(h["name"], when_lbl)
+                st.markdown(f"""
 <div class="ero-card" style="border:1px solid #ff4081;max-width:480px;margin:0 auto 1.2em;">
   <div style="color:#ff80ab;font-size:0.8em;letter-spacing:0.1em;">📖 思い出再生</div>
   {mem_img}
@@ -3172,36 +3181,36 @@ if trial_tease:
 </div>
 """, unsafe_allow_html=True)
 
-    st.divider()
-# === TRIAL TEASE END ===
+        st.divider()
+    # === TRIAL TEASE END ===
 
-# ===== カテゴリ敗北マップ（コンパクト）=====
-st.markdown(
-    render_category_defeat_html(
-        category_defeat_stats(data, month=month_filter),
-        title="🏷 カテゴリ別 敗北マップ",
-    ),
-    unsafe_allow_html=True,
-)
-st.caption("属性の付け方は管理画面よ。グラビアに何回ボコボコにされてるか、直視しなさい❤️")
-
-# ===== おすすめオナペ =====
-if rec_name:
-    rec_item = next((v for v in data["items"].values() if v["name"] == rec_name), {})
-    rec_img = img_to_html(
-        rec_item.get("img", ""),
-        style="width:100%;max-height:240px;object-fit:cover;border-radius:12px;margin-bottom:0.7em;"
+    # ===== カテゴリ敗北マップ（コンパクト）=====
+    st.markdown(
+        render_category_defeat_html(
+            category_defeat_stats(data, month=month_filter),
+            title="🏷 カテゴリ別 敗北マップ",
+        ),
+        unsafe_allow_html=True,
     )
-    rec_line = recommend_lines(rec_name, ranking.get(rec_name, {}).get("points", 0), rec_tier)
-    rec_total = ranking.get(rec_name, {}).get("points", 0)
-    rec_cats = category_labels(data, rec_item.get("categories") or [])
-    rec_cat_html = (
-        f"<div style='color:#ff80ab;font-size:0.8em;margin:0.25em 0 0.4em;'>{' · '.join(rec_cats)}</div>"
-        if rec_cats else ""
-    )
+    st.caption("属性の付け方は管理画面よ。グラビアに何回ボコボコにされてるか、直視しなさい❤️")
 
-    situ_text = tonight_situ(rec_name)
-    st.markdown(f"""
+    # ===== おすすめオナペ =====
+    if rec_name:
+        rec_item = next((v for v in data["items"].values() if v["name"] == rec_name), {})
+        rec_img = img_to_html(
+            rec_item.get("img", ""),
+            style="width:100%;max-height:240px;object-fit:cover;border-radius:12px;margin-bottom:0.7em;"
+        )
+        rec_line = recommend_lines(rec_name, ranking.get(rec_name, {}).get("points", 0), rec_tier)
+        rec_total = ranking.get(rec_name, {}).get("points", 0)
+        rec_cats = category_labels(data, rec_item.get("categories") or [])
+        rec_cat_html = (
+            f"<div style='color:#ff80ab;font-size:0.8em;margin:0.25em 0 0.4em;'>{' · '.join(rec_cats)}</div>"
+            if rec_cats else ""
+        )
+
+        situ_text = tonight_situ(rec_name)
+        st.markdown(f"""
 <div class="ero-card" style="border:1px solid #ff4081;max-width:480px;margin:0 auto 1.2em;">
   <div style="color:#ff80ab;font-size:0.8em;letter-spacing:0.1em;margin-bottom:0.4em;">💞 おすすめオナペ</div>
   {rec_img}
@@ -3218,96 +3227,97 @@ if rec_name:
 </div>
 """, unsafe_allow_html=True)
 
-    if st.button("🔀 別のオナペを見る", key="shuffle_rec"):
-        st.session_state.recommend_refresh = True
-        remaining = [n for n, _ in top_items if n != rec_name]
-        if remaining:
-            new_pick = random.choice(remaining)
-            new_tier = next((info["tier"] for n, info in top_items if n == new_pick), "B")
-            st.session_state.recommend_name = new_pick
-            st.session_state.recommend_tier = new_tier
-        st.rerun()
-    if rec_name:
-        st.caption(f"鏡チェックは {rec_name} を優先して選びやすいわ（上の🪞へ）")
+        if st.button("🔀 別のオナペを見る", key="shuffle_rec"):
+            st.session_state.recommend_refresh = True
+            remaining = [n for n, _ in top_items if n != rec_name]
+            if remaining:
+                new_pick = random.choice(remaining)
+                new_tier = next((info["tier"] for n, info in top_items if n == new_pick), "B")
+                st.session_state.recommend_name = new_pick
+                st.session_state.recommend_tier = new_tier
+            st.rerun()
+        if rec_name:
+            st.caption(f"鏡チェックは {rec_name} を優先して選びやすいわ（上の🪞へ）")
 
-st.divider()
+    st.divider()
 
-# ===== 週間危険予報 =====
-st.markdown(weekly_danger_html(data["history"], today_jst), unsafe_allow_html=True)
+    # ===== 週間危険予報 =====
+    st.markdown(weekly_danger_html(data["history"], today_jst), unsafe_allow_html=True)
 
-# ===== 弱点一覧 =====
-month_label = f"【{selected_month}】" if month_filter else "【全月合計】"
-st.markdown(
-    f"<h2 style='text-align:center'>🌸 弱点一覧　<span style='font-size:0.6em;color:#ff80ab;'>{month_label}</span></h2>",
-    unsafe_allow_html=True,
-)
-
-can_count = month_filter is not None
-if not can_count:
+with tab_list:
+    # ===== 弱点一覧 =====
+    month_label = f"【{selected_month}】" if month_filter else "【全月合計】"
     st.markdown(
-        "<div style='text-align:center;background:rgba(194,24,91,0.1);border:1px solid #c2185b;"
-        "border-radius:10px;padding:0.6em;margin-bottom:0.8em;color:#ff80ab;'>"
-        "📅 「月ごと」か「年ごと」を選ぶとカウントできます"
-        "</div>",
-        unsafe_allow_html=True,
-    )
-elif count_date < today_jst:
-    st.markdown(
-        f"<div style='text-align:center;color:#ff80ab;margin-bottom:0.5em;'>"
-        f"📅 {count_date.strftime('%Y-%m-%d')} の日付で記録します</div>",
+        f"<h2 style='text-align:center'>🌸 弱点一覧　<span style='font-size:0.6em;color:#ff80ab;'>{month_label}</span></h2>",
         unsafe_allow_html=True,
     )
 
-items = aggregate(data, "all", month_filter)
-
-# 並び替え
-def _item_total(name):
-    return sum(next((v for v in data["items"].values() if v["name"] == name), {}).get("counts", {}).values())
-
-item_list = list(items.items())
-if sort_key == "累計多い順":
-    item_list.sort(key=lambda x: -_item_total(x[0]))
-elif sort_key == "選択期間で多い順":
-    item_list.sort(key=lambda x: -x[1])
-elif sort_key == "最近負けた順":
-    item_list.sort(key=lambda x: days_since_last(data["history"], x[0]) if days_since_last(data["history"], x[0]) is not None else 9999)
-elif sort_key == "禁欲が長い順":
-    item_list.sort(key=lambda x: -(days_since_last(data["history"], x[0]) or 0))
-items = dict(item_list)
-
-# ===== 弱点ガチャ =====
-all_names = list(items.keys())
-if all_names:
-    gacha_col1, gacha_col2 = st.columns([2, 1])
-    with gacha_col1:
-        if st.button("🎰 今日の弱点ガチャ", key="gacha_btn", use_container_width=True):
-            st.session_state.gacha_result = random.choice(all_names)
-            st.session_state.gacha_new = True
-    with gacha_col2:
-        if st.button("✖ 閉じる", key="gacha_close", use_container_width=True):
-            st.session_state.gacha_result = None
-
-    if st.session_state.get("gacha_result"):
-        g_name = st.session_state.gacha_result
-        g_item = next((v for v in data["items"].values() if v["name"] == g_name), {})
-        g_img = img_to_html(
-            g_item.get("img", ""),
-            style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;margin-bottom:0.6em;"
+    can_count = month_filter is not None
+    if not can_count:
+        st.markdown(
+            "<div style='text-align:center;background:rgba(194,24,91,0.1);border:1px solid #c2185b;"
+            "border-radius:10px;padding:0.6em;margin-bottom:0.8em;color:#ff80ab;'>"
+            "📅 「月ごと」か「年ごと」を選ぶとカウントできます"
+            "</div>",
+            unsafe_allow_html=True,
         )
-        g_total = sum(g_item.get("counts", {}).values())
-        g_tags = list(g_item.get("weak_tags") or [])
-        tag_bit = f"（弱点：{'・'.join(g_tags[:2])}）" if g_tags else ""
-        gacha_msgs = [
-            f"今日の弱点は……「{g_name}」！もう口から逃げられないわ。{tag_bit}",
-            f"運命が決まったわ。今日は「{g_name}」のフェラにとろかされなさい。",
-            f"「{g_name}」があなたを選んだわ。先端、ちゅってされに行きなさい。",
-            f"ふふ、「{g_name}」ね。咥えられても抵抗、無駄よ。",
-            f"今日の決め技は「{g_name}」の亀頭キス。……素直にイきなさい。",
-            f"「{g_name}」の口で負けなさい。{tag_bit}記録、あとでつけるのよ。",
-        ]
-        seed_g = int(hashlib.md5(f"gacha{g_name}{today_str}".encode()).hexdigest(), 16)
-        gacha_msg = random.Random(seed_g).choice(gacha_msgs)
-        st.markdown(f"""
+    elif count_date < today_jst:
+        st.markdown(
+            f"<div style='text-align:center;color:#ff80ab;margin-bottom:0.5em;'>"
+            f"📅 {count_date.strftime('%Y-%m-%d')} の日付で記録します</div>",
+            unsafe_allow_html=True,
+        )
+
+    items = aggregate(data, "all", month_filter)
+
+    # 並び替え
+    def _item_total(name):
+        return sum(next((v for v in data["items"].values() if v["name"] == name), {}).get("counts", {}).values())
+
+    item_list = list(items.items())
+    if sort_key == "累計多い順":
+        item_list.sort(key=lambda x: -_item_total(x[0]))
+    elif sort_key == "選択期間で多い順":
+        item_list.sort(key=lambda x: -x[1])
+    elif sort_key == "最近負けた順":
+        item_list.sort(key=lambda x: days_since_last(data["history"], x[0]) if days_since_last(data["history"], x[0]) is not None else 9999)
+    elif sort_key == "禁欲が長い順":
+        item_list.sort(key=lambda x: -(days_since_last(data["history"], x[0]) or 0))
+    items = dict(item_list)
+
+    # ===== 弱点ガチャ =====
+    all_names = list(items.keys())
+    if all_names:
+        gacha_col1, gacha_col2 = st.columns([2, 1])
+        with gacha_col1:
+            if st.button("🎰 今日の弱点ガチャ", key="gacha_btn", use_container_width=True):
+                st.session_state.gacha_result = random.choice(all_names)
+                st.session_state.gacha_new = True
+        with gacha_col2:
+            if st.button("✖ 閉じる", key="gacha_close", use_container_width=True):
+                st.session_state.gacha_result = None
+
+        if st.session_state.get("gacha_result"):
+            g_name = st.session_state.gacha_result
+            g_item = next((v for v in data["items"].values() if v["name"] == g_name), {})
+            g_img = img_to_html(
+                g_item.get("img", ""),
+                style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;margin-bottom:0.6em;"
+            )
+            g_total = sum(g_item.get("counts", {}).values())
+            g_tags = list(g_item.get("weak_tags") or [])
+            tag_bit = f"（弱点：{'・'.join(g_tags[:2])}）" if g_tags else ""
+            gacha_msgs = [
+                f"今日の弱点は……「{g_name}」！もう口から逃げられないわ。{tag_bit}",
+                f"運命が決まったわ。今日は「{g_name}」のフェラにとろかされなさい。",
+                f"「{g_name}」があなたを選んだわ。先端、ちゅってされに行きなさい。",
+                f"ふふ、「{g_name}」ね。咥えられても抵抗、無駄よ。",
+                f"今日の決め技は「{g_name}」の亀頭キス。……素直にイきなさい。",
+                f"「{g_name}」の口で負けなさい。{tag_bit}記録、あとでつけるのよ。",
+            ]
+            seed_g = int(hashlib.md5(f"gacha{g_name}{today_str}".encode()).hexdigest(), 16)
+            gacha_msg = random.Random(seed_g).choice(gacha_msgs)
+            st.markdown(f"""
 <div style="background:linear-gradient(135deg,rgba(194,24,91,0.25),rgba(100,0,60,0.3));
   border:2px solid #ff4081;border-radius:16px;padding:1em;margin-bottom:1em;text-align:center;
   box-shadow:0 0 20px rgba(255,64,129,0.3);">
@@ -3318,70 +3328,70 @@ if all_names:
   <div style="color:#804060;font-size:0.8em;margin-top:0.5em;">累計敗北 {g_total} 回</div>
 </div>
 """, unsafe_allow_html=True)
-    st.markdown("<br>", unsafe_allow_html=True)
+        st.markdown("<br>", unsafe_allow_html=True)
 
-# 画像を背景にしたカード。見た目は style.py の「カウントカード」
-card_grid = st.container(key="count_grid")
+    # 画像を背景にしたカード。見た目は style.py の「カウントカード」
+    card_grid = st.container(key="count_grid")
 
-for i, (name, val) in enumerate(items.items()):
-    with card_grid.container(key=f"count_card_{i}"):
-        item = next((v for v in data["items"].values() if v["name"] == name), {})
-        img_html = img_to_html(
-            item.get("img", ""),
-            style="width:100%;height:100%;object-fit:cover;"
-        )
-        total_item = sum(item.get("counts", {}).values())
-        dpct = dev_pct(total_item)
-        counts = item.get("counts", {})
-        breakdown = "　".join(
-            f"<span style='color:#ff4081;font-size:0.75em;'>{m}: {c}回</span>"
-            for m, c in sorted(counts.items(), reverse=True)[:3]
-        ) if counts and not month_filter else ""
+    for i, (name, val) in enumerate(items.items()):
+        with card_grid.container(key=f"count_card_{i}"):
+            item = next((v for v in data["items"].values() if v["name"] == name), {})
+            img_html = img_to_html(
+                item.get("img", ""),
+                style="width:100%;height:100%;object-fit:cover;"
+            )
+            total_item = sum(item.get("counts", {}).values())
+            dpct = dev_pct(total_item)
+            counts = item.get("counts", {})
+            breakdown = "　".join(
+                f"<span style='color:#ff4081;font-size:0.75em;'>{m}: {c}回</span>"
+                for m, c in sorted(counts.items(), reverse=True)[:3]
+            ) if counts and not month_filter else ""
 
-        dominance = round(total_item / total_all * 100, 1) if total_all > 0 else 0
-        display_count = val if month_filter else total_item
-        card_style, danger_icon, danger_label, danger_color = card_danger(display_count)
+            dominance = round(total_item / total_all * 100, 1) if total_all > 0 else 0
+            display_count = val if month_filter else total_item
+            card_style, danger_icon, danger_label, danger_color = card_danger(display_count)
 
-        dsince = days_since_last(data["history"], name)
-        if dsince is None:
-            since_html = ""
-        elif dsince == 0:
-            since_html = "<div style='color:#ff4081;font-size:0.78em;margin:0.2em 0;'>🔥 今日も会ってるのね</div>"
-        elif dsince == 1:
-            since_html = "<div style='color:#ffb6d9;font-size:0.78em;margin:0.2em 0;'>😈 昨日以来……そろそろ限界？</div>"
-        elif dsince <= 3:
-            since_html = f"<div style='color:#ffb6d9;font-size:0.78em;margin:0.2em 0;'>😏 {dsince}日ぶり……我慢してたのね</div>"
-        elif dsince <= 7:
-            since_html = f"<div style='color:#ff80ab;font-size:0.78em;margin:0.2em 0;'>💭 {dsince}日会ってない……寂しくなってきた？</div>"
-        else:
-            since_html = f"<div style='color:#804060;font-size:0.78em;margin:0.2em 0;'>🕯 {dsince}日もご無沙汰……もう限界でしょ</div>"
+            dsince = days_since_last(data["history"], name)
+            if dsince is None:
+                since_html = ""
+            elif dsince == 0:
+                since_html = "<div style='color:#ff4081;font-size:0.78em;margin:0.2em 0;'>🔥 今日も会ってるのね</div>"
+            elif dsince == 1:
+                since_html = "<div style='color:#ffb6d9;font-size:0.78em;margin:0.2em 0;'>😈 昨日以来……そろそろ限界？</div>"
+            elif dsince <= 3:
+                since_html = f"<div style='color:#ffb6d9;font-size:0.78em;margin:0.2em 0;'>😏 {dsince}日ぶり……我慢してたのね</div>"
+            elif dsince <= 7:
+                since_html = f"<div style='color:#ff80ab;font-size:0.78em;margin:0.2em 0;'>💭 {dsince}日会ってない……寂しくなってきた？</div>"
+            else:
+                since_html = f"<div style='color:#804060;font-size:0.78em;margin:0.2em 0;'>🕯 {dsince}日もご無沙汰……もう限界でしょ</div>"
 
-        voice_html = (
-            f"<div style='color:#ffb6d9;font-style:italic;font-size:0.8em;"
-            f"border-top:1px solid rgba(255,128,171,0.2);margin-top:0.5em;padding-top:0.4em;'>"
-            f"💬 {daily_voice(name)}</div>"
-        )
-        cat_bits = category_labels(data, item.get("categories") or [])
-        cat_html = (
-            f"<div style='color:#ff80ab;font-size:0.78em;margin:0.15em 0 0.25em;'>"
-            f"{' · '.join(cat_bits)}</div>"
-            if cat_bits else
-            "<div style='color:#604050;font-size:0.72em;margin:0.1em 0;'>属性未設定</div>"
-        )
+            voice_html = (
+                f"<div style='color:#ffb6d9;font-style:italic;font-size:0.8em;"
+                f"border-top:1px solid rgba(255,128,171,0.2);margin-top:0.5em;padding-top:0.4em;'>"
+                f"💬 {daily_voice(name)}</div>"
+            )
+            cat_bits = category_labels(data, item.get("categories") or [])
+            cat_html = (
+                f"<div style='color:#ff80ab;font-size:0.78em;margin:0.15em 0 0.25em;'>"
+                f"{' · '.join(cat_bits)}</div>"
+                if cat_bits else
+                "<div style='color:#604050;font-size:0.72em;margin:0.1em 0;'>属性未設定</div>"
+            )
 
-        st.markdown(
-            f'<div class="count-face{" has-img" if img_html else ""}" style="{card_style}">'
-            f'{img_html}<div class="count-text">'
-            f'<div class="count-name">{html.escape(name)}</div>'
-            f'<div class="count-num">{val}</div>'
-            f'</div></div>',
-            unsafe_allow_html=True,
-        )
+            st.markdown(
+                f'<div class="count-face{" has-img" if img_html else ""}" style="{card_style}">'
+                f'{img_html}<div class="count-text">'
+                f'<div class="count-name">{html.escape(name)}</div>'
+                f'<div class="count-num">{val}</div>'
+                f'</div></div>',
+                unsafe_allow_html=True,
+            )
 
-        # カードに載せきれない情報は「⋮」にまとめる
-        with st.container(key=f"count_menu_{i}"):
-            with st.popover(":material/more_vert:"):
-                st.markdown(f"""
+            # カードに載せきれない情報は「⋮」にまとめる
+            with st.container(key=f"count_menu_{i}"):
+                with st.popover(":material/more_vert:"):
+                    st.markdown(f"""
 <div class="count-detail" style="text-align:center;">
   <h3 style="margin:0;">🌸 {html.escape(name)}</h3>
   <div style="font-size:0.8em;font-weight:700;color:{danger_color};">{danger_icon} {danger_label}</div>
@@ -3398,98 +3408,98 @@ for i, (name, val) in enumerate(items.items()):
 </div>
 """, unsafe_allow_html=True)
 
-        with st.container(key=f"count_btns_{i}"):
-            undo_idx = latest_history_index(data, name, month_filter) if can_count else None
-            if st.button("−", key=f"undo_{name}", disabled=undo_idx is None):
-                entry = data["history"].pop(undo_idx)
-                undo_count_from_history(data, entry)
-                if save_with_notice(data):
-                    st.session_state.undo_toast = f"{name}：{entry['time'][:16]} の記録を取り消しました"
-                st.rerun()
+            with st.container(key=f"count_btns_{i}"):
+                undo_idx = latest_history_index(data, name, month_filter) if can_count else None
+                if st.button("−", key=f"undo_{name}", disabled=undo_idx is None):
+                    entry = data["history"].pop(undo_idx)
+                    undo_count_from_history(data, entry)
+                    if save_with_notice(data):
+                        st.session_state.undo_toast = f"{name}：{entry['time'][:16]} の記録を取り消しました"
+                    st.rerun()
 
-            if st.button("＋", key=f"btn_{name}", disabled=not can_count):
-                item_key = next((k for k, v in data["items"].items() if v["name"] == name), None)
-                if item_key:
-                    counts_d = data["items"][item_key].get("counts")
-                    if not isinstance(counts_d, dict):
-                        data["items"][item_key]["counts"] = {}
-                    m = count_date.strftime("%Y-%m")
-                    data["items"][item_key]["counts"][m] = data["items"][item_key]["counts"].get(m, 0) + 1
-                    tab = data["items"][item_key].get("tab", "all")
-                else:
-                    item_key = make_key(name, "all")
-                    data["items"][item_key] = {
-                        "name": name, "tab": "all", "counts": {}, "img": "", "points": 0,
-                        "weak_tags": [], "mirror_note": "", "categories": [],
-                    }
-                    m = count_date.strftime("%Y-%m")
-                    data["items"][item_key]["counts"][m] = 1
-                    tab = "all"
+                if st.button("＋", key=f"btn_{name}", disabled=not can_count):
+                    item_key = next((k for k, v in data["items"].items() if v["name"] == name), None)
+                    if item_key:
+                        counts_d = data["items"][item_key].get("counts")
+                        if not isinstance(counts_d, dict):
+                            data["items"][item_key]["counts"] = {}
+                        m = count_date.strftime("%Y-%m")
+                        data["items"][item_key]["counts"][m] = data["items"][item_key]["counts"].get(m, 0) + 1
+                        tab = data["items"][item_key].get("tab", "all")
+                    else:
+                        item_key = make_key(name, "all")
+                        data["items"][item_key] = {
+                            "name": name, "tab": "all", "counts": {}, "img": "", "points": 0,
+                            "weak_tags": [], "mirror_note": "", "categories": [],
+                        }
+                        m = count_date.strftime("%Y-%m")
+                        data["items"][item_key]["counts"][m] = 1
+                        tab = "all"
 
-                time_str = datetime.combine(count_date, now_jst.time()).strftime("%Y-%m-%d %H:%M:%S")
-                data["history"].append({"name": name, "tab": tab, "time": time_str})
-                save_with_notice(data)
+                    time_str = datetime.combine(count_date, now_jst.time()).strftime("%Y-%m-%d %H:%M:%S")
+                    data["history"].append({"name": name, "tab": tab, "time": time_str})
+                    save_with_notice(data)
 
-                new_total = sum(sum(v.get("counts", {}).values()) for v in data["items"].values())
-                special = next(
-                    (f"{ic} {tx}" for mc, (ic, tx) in MILESTONES.items() if new_total == mc),
-                    None
-                )
-                st.session_state.master_word = special if special else master_word(name)
-                st.session_state.defeat_flash_name = name
-                _mirror_start_afterglow(name)
-                st.rerun()
+                    new_total = sum(sum(v.get("counts", {}).values()) for v in data["items"].values())
+                    special = next(
+                        (f"{ic} {tx}" for mc, (ic, tx) in MILESTONES.items() if new_total == mc),
+                        None
+                    )
+                    st.session_state.master_word = special if special else master_word(name)
+                    st.session_state.defeat_flash_name = name
+                    _mirror_start_afterglow(name)
+                    st.rerun()
 
-st.divider()
+    st.divider()
 
-# ===== 月間カレンダー =====
-if period_unit == "月ごと":
-    cal_year, cal_month = int(month_filter[:4]), int(month_filter[5:7])
-elif period_unit == "年ごと" and month_filter != current_year:
-    # 過去の年は、その年で最後に記録のある月を表示
-    cal_year = int(month_filter)
-    cal_month = int(next(m for m in months if m[:4] == month_filter)[5:7])
-else:
-    cal_year, cal_month = now_jst.year, now_jst.month
-st.markdown(render_calendar(data["history"], cal_year, cal_month, data["items"]), unsafe_allow_html=True)
+    # ===== 月間カレンダー =====
+    if period_unit == "月ごと":
+        cal_year, cal_month = int(month_filter[:4]), int(month_filter[5:7])
+    elif period_unit == "年ごと" and month_filter != current_year:
+        # 過去の年は、その年で最後に記録のある月を表示
+        cal_year = int(month_filter)
+        cal_month = int(next(m for m in months if m[:4] == month_filter)[5:7])
+    else:
+        cal_year, cal_month = now_jst.year, now_jst.month
+    st.markdown(render_calendar(data["history"], cal_year, cal_month, data["items"]), unsafe_allow_html=True)
 
-st.markdown("<h3>📖 敗北日記</h3>", unsafe_allow_html=True)
+    st.markdown("<h3>📖 敗北日記</h3>", unsafe_allow_html=True)
 
-# 月ごとのカウントを計算（日記コメント用）
-month_running = {}
-history_ordered = list(data["history"])
-for h in history_ordered:
-    m = h["time"][:7]
-    month_running[m] = month_running.get(m, 0) + 1
+    # 月ごとのカウントを計算（日記コメント用）
+    month_running = {}
+    history_ordered = list(data["history"])
+    for h in history_ordered:
+        m = h["time"][:7]
+        month_running[m] = month_running.get(m, 0) + 1
 
-# 月ごとの累計を逆算するため、各エントリに「その月で何回目か」を付ける
-month_idx = {}
-history_with_idx = []
-for h in history_ordered:
-    m = h["time"][:7]
-    month_idx[m] = month_idx.get(m, 0) + 1
-    history_with_idx.append((h, month_idx[m]))
+    # 月ごとの累計を逆算するため、各エントリに「その月で何回目か」を付ける
+    month_idx = {}
+    history_with_idx = []
+    for h in history_ordered:
+        m = h["time"][:7]
+        month_idx[m] = month_idx.get(m, 0) + 1
+        history_with_idx.append((h, month_idx[m]))
 
-diary_html = ""
-for h, m_count in reversed(history_with_idx[-20:]):
-    date_lbl, time_lbl, comment = diary_line(h, m_count)
-    diary_html += (
-        f"<div style='border-left:2px solid rgba(194,24,91,0.4);padding:0.4em 0.8em;"
-        f"margin-bottom:0.5em;'>"
-        f"<div style='display:flex;gap:0.8em;align-items:baseline;'>"
-        f"<span style='color:#ff80ab;font-size:0.8em;font-weight:700;'>{date_lbl}</span>"
-        f"<span style='color:#804060;font-size:0.72em;'>{time_lbl}</span>"
-        f"</div>"
-        f"<div style='color:#ffb6d9;font-style:italic;font-size:0.85em;margin-top:0.15em;'>"
-        f"「{comment}」</div>"
-        f"</div>"
-    )
-if diary_html:
-    st.markdown(
-        f"<div style='background:rgba(15,0,10,0.5);border:1px solid rgba(194,24,91,0.25);"
-        f"border-radius:12px;padding:0.8em;max-height:360px;overflow-y:auto;'>"
-        f"{diary_html}</div>",
-        unsafe_allow_html=True,
-    )
-else:
-    st.markdown("<div style='color:#555;font-style:italic;'>まだ記録がないわ。</div>", unsafe_allow_html=True)
+    diary_html = ""
+    for h, m_count in reversed(history_with_idx[-20:]):
+        date_lbl, time_lbl, comment = diary_line(h, m_count)
+        diary_html += (
+            f"<div style='border-left:2px solid rgba(194,24,91,0.4);padding:0.4em 0.8em;"
+            f"margin-bottom:0.5em;'>"
+            f"<div style='display:flex;gap:0.8em;align-items:baseline;'>"
+            f"<span style='color:#ff80ab;font-size:0.8em;font-weight:700;'>{date_lbl}</span>"
+            f"<span style='color:#804060;font-size:0.72em;'>{time_lbl}</span>"
+            f"</div>"
+            f"<div style='color:#ffb6d9;font-style:italic;font-size:0.85em;margin-top:0.15em;'>"
+            f"「{comment}」</div>"
+            f"</div>"
+        )
+    if diary_html:
+        st.markdown(
+            f"<div style='background:rgba(15,0,10,0.5);border:1px solid rgba(194,24,91,0.25);"
+            f"border-radius:12px;padding:0.8em;max-height:360px;overflow-y:auto;'>"
+            f"{diary_html}</div>",
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown("<div style='color:#555;font-style:italic;'>まだ記録がないわ。</div>", unsafe_allow_html=True)
